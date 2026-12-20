@@ -2,8 +2,8 @@
 # Build and sign update-manifest.json for a HackDigest release — the family
 # feed format (taskly/syncpilot): a single self-contained signed wrapper
 #   { schema, payload(base64), signature{algorithm: ed25519, key_id, value} }
-# whose signature covers the exact payload bytes, so every family client
-# (rivet/distribution and glaze/update alike) verifies it.
+# whose signature covers the exact payload bytes, using the canonical Glaze
+# artifact identity including the application component.
 #
 #   scripts/make-update-manifest.sh <tag> <dist-dir> [key-path]
 #
@@ -117,7 +117,7 @@ cat > "$SCRIPT" <<'RKT'
                    (file-size path)
                    installer
                    '()
-                   #f))
+                   #f 'app))
 
 ;; published-at: RFC 3339, second precision, UTC
 (define (published-at)
@@ -144,9 +144,9 @@ cat > "$SCRIPT" <<'RKT'
                          (artifact 'windows 'x64
                                    (format "hackdigest-~a-windows-x64.zip" version) 'zip)
                          (artifact 'linux 'x64
-                                   (format "hackdigest-~a-linux-x64.tar.gz" version) 'targz)
+                                   (format "hackdigest-~a-linux-x64.tar.gz" version) 'tar.gz)
                          (artifact 'linux 'arm64
-                                   (format "hackdigest-~a-linux-arm64.tar.gz" version) 'targz))))
+                                   (format "hackdigest-~a-linux-arm64.tar.gz" version) 'tar.gz))))
 
 ;; update-manifest->payload-bytes validates the struct against the manifest
 ;; schema before signing, so a malformed manifest fails the release instead

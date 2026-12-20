@@ -109,16 +109,20 @@
 (define (test-manifest [version "9.9.9"])
   (update-manifest
    app-identifier version 1 'stable "2026-10-10T00:00:00Z" "0.0.0" #f #t 100
-   (list (update-artifact (platform-symbol) (architecture-symbol)
-                          "https://example.invalid/x.zip"
-                          (make-string 64 #\a)
-                          1234 'zip '() #f)
-         (update-artifact 'macos 'x64 "https://example.invalid/y.zip"
-                          (make-string 64 #\b) 2345 'zip '() #f)
-         (update-artifact 'windows 'x64 "https://example.invalid/w.zip"
-                          (make-string 64 #\c) 3456 'zip '() #f)
-         (update-artifact 'linux 'x64 "https://example.invalid/l.tar.gz"
-                          (make-string 64 #\d) 4567 'targz '() #f))))
+   (for/list ([target (in-list '((macos arm64 zip)
+                                 (macos x64 zip)
+                                 (windows x64 zip)
+                                 (linux x64 tar.gz)
+                                 (linux arm64 tar.gz)))])
+     (define platform (car target))
+     (define arch (cadr target))
+     (define installer (caddr target))
+     (update-artifact platform arch
+                      (format "https://example.invalid/~a-~a.~a" platform arch installer)
+                      (make-string 64 #\a)
+                      1234 installer '() #f 'app))))
+
+
 
 (define (payload->wrapper payload signature-bytes [key-id update-key-id])
   (hasheq 'schema 1
@@ -155,7 +159,7 @@
       (verify-fixture (wrapper-input (payload->wrapper payload signature))))
     (check-equal? (update-manifest-version verified) "9.9.9")
     (check-equal? (update-manifest-application-id verified) app-identifier)
-    (check-equal? (length (update-manifest-artifacts verified)) 4))
+    (check-equal? (length (update-manifest-artifacts verified)) 5))
 
   (test-case "verify-manifest-signature rejects a tampered payload"
     (define payload (update-manifest->payload-bytes (test-manifest)))
@@ -201,10 +205,10 @@
                 (platform-symbol))
   (check-equal? (update-artifact-architecture (update-candidate-artifact candidate))
                 (architecture-symbol))
-  ;; the mac x64 entry must never be chosen by an arm64 mac (and vice versa)
-  (unless (and (eq? (platform-symbol) 'macos) (eq? (architecture-symbol) 'x64))
-    (check-false (eq? (update-artifact-size (update-candidate-artifact candidate))
-                      2345)))
+  (check-equal? (update-artifact-component (update-candidate-artifact candidate)) 'app)
+  (check-equal? (update-artifact-installer (update-candidate-artifact candidate))
+                (if (eq? (platform-symbol) 'linux) 'tar.gz 'zip))
+  (check-false (select-update (config-for "9.9.8") (test-manifest) #:component 'cli))
   ;; equal version → not an update
   (check-false (select-update (config-for "9.9.9") (test-manifest)))
   ;; older builds update
@@ -238,10 +242,10 @@
                       (list (update-artifact (platform-symbol)
                                              (architecture-symbol)
                                              "https://example.invalid/x.zip"
-                                             sha size 'zip '() #f)))
+                                             sha size 'zip '() #f 'app)))
      (update-artifact (platform-symbol) (architecture-symbol)
                       "https://example.invalid/x.zip"
-                      sha size 'zip '() #f)))
+                      sha size 'zip '() #f 'app)))
   (check-equal? (verify-artifact! (candidate-for 1000) file) file)
   (check-exn exn:fail? (lambda () (verify-artifact! (candidate-for 999) file)))
   ;; a flipped digest is rejected
@@ -255,8 +259,8 @@
                                   (list (update-artifact
                                          (platform-symbol) (architecture-symbol)
                                          "https://example.invalid/x.zip"
-                                         wrong-sha 1000 'zip '() #f)))
+                                         wrong-sha 1000 'zip '() #f 'app)))
                  (update-artifact (platform-symbol) (architecture-symbol)
                                   "https://example.invalid/x.zip"
-                                  wrong-sha 1000 'zip '() #f))
+                                  wrong-sha 1000 'zip '() #f 'app))
                 file))))

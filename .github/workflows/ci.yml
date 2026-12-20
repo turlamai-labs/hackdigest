@@ -50,10 +50,9 @@ jobs:
         with:
           version: stable
 
-      # Temporary immutable PR #85 head for cross-repository native integration.
-      # Replace with the verified Glaze merge SHA before merging this PR.
+      # Verified Glaze merge SHA of the canonical update contract (#259).
       - name: Install glaze
-        run: raco pkg install --auto --no-docs --skip-installed git+https://github.com/turlamai/glaze.git#f23a4049621565b838e6183e83da9f7c526d1aba
+        run: raco pkg install --auto --no-docs --skip-installed git+https://github.com/turlamai/glaze.git#c6e189a4ac51e738c321a4f51ad60004a1e1fffe
 
       # the updater verifies manifests through the crypto package (libcrypto
       # FFI bundled with the Racket distribution)
@@ -111,7 +110,7 @@ jobs:
       - name: Install pinned Glaze and crypto
         shell: bash
         run: |
-          raco pkg install --auto --no-docs --skip-installed git+https://github.com/turlamai/glaze.git#f23a4049621565b838e6183e83da9f7c526d1aba
+          raco pkg install --auto --no-docs --skip-installed git+https://github.com/turlamai/glaze.git#c6e189a4ac51e738c321a4f51ad60004a1e1fffe
           raco pkg install --auto --no-docs --skip-installed crypto
       - name: Install WebKitGTK for Linux
         if: runner.os == 'Linux'

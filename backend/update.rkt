@@ -429,7 +429,10 @@
                       update-key-id
                       (current-rollout-bucket)
                       maximum-download-bytes))
-    (define candidate (select-update config manifest))
+    (define candidate
+      (select-update config manifest
+                     #:component 'app
+                     #:installer (if (eq? (platform-symbol) 'linux) 'tar.gz 'zip)))
     (cond
       [candidate
        (set-box! candidate-box candidate)
