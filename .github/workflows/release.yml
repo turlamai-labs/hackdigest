@@ -114,7 +114,7 @@ jobs:
           distribution: full
 
       - name: Install glaze
-        run: raco pkg install --auto --no-docs --skip-installed git+https://github.com/turlamai/glaze.git#f23a4049621565b838e6183e83da9f7c526d1aba
+        run: raco pkg install --auto --no-docs --skip-installed git+https://github.com/turlamai/glaze.git#c6e189a4ac51e738c321a4f51ad60004a1e1fffe
 
       # the updater verifies manifests through the crypto package (libcrypto
       # FFI bundled with the Racket distribution)
@@ -398,7 +398,7 @@ jobs:
           distribution: full
 
       - name: Install glaze
-        run: raco pkg install --auto --no-docs --skip-installed git+https://github.com/turlamai/glaze.git#f23a4049621565b838e6183e83da9f7c526d1aba
+        run: raco pkg install --auto --no-docs --skip-installed git+https://github.com/turlamai/glaze.git#c6e189a4ac51e738c321a4f51ad60004a1e1fffe
 
       # the updater verifies manifests through the crypto package (libcrypto
       # FFI bundled with the Racket distribution)
@@ -889,7 +889,7 @@ jobs:
           distribution: full
 
       - name: Install glaze
-        run: raco pkg install --auto --no-docs --skip-installed git+https://github.com/turlamai/glaze.git#f23a4049621565b838e6183e83da9f7c526d1aba
+        run: raco pkg install --auto --no-docs --skip-installed git+https://github.com/turlamai/glaze.git#c6e189a4ac51e738c321a4f51ad60004a1e1fffe
 
       # the updater verifies manifests through the crypto package (libcrypto
       # FFI bundled with the Racket distribution)
@@ -1180,7 +1180,7 @@ jobs:
 
       - name: Install glaze and crypto
         run: |
-          raco pkg install --auto --no-docs --skip-installed git+https://github.com/turlamai/glaze.git#f23a4049621565b838e6183e83da9f7c526d1aba crypto
+          raco pkg install --auto --no-docs --skip-installed git+https://github.com/turlamai/glaze.git#c6e189a4ac51e738c321a4f51ad60004a1e1fffe crypto
 
       - uses: actions/download-artifact@v4
         with:
