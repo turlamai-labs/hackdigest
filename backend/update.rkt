@@ -32,7 +32,6 @@
          (only-in crypto/libcrypto libcrypto-factory)
          glaze/update
          net/base64
-         net/url
          racket/file
          racket/list
          racket/match
@@ -73,6 +72,8 @@
          perform-check!
          check-response
          start-download!
+         download-with-progress!
+         candidate-box
          install-downloaded!)
 
 ;; ---------- release identity ----------
@@ -136,6 +137,21 @@
 (define (embedded-public-key)
   (datum->pk-key (base64-string->bytes update-public-key-b64)
                  'SubjectPublicKeyInfo))
+
+;; Glaze's verification entry points read the trust key from a file: a
+;; 44-byte Ed25519 SubjectPublicKeyInfo DER or an equivalent PEM. The app
+;; embeds the same public key as base64; materialize it once per process.
+;; This is public material — no secrecy is involved — and rotation still
+;; ships only through app updates.
+(define public-key-file-box (box #f))
+(define (ensure-public-key-file!)
+  (or (unbox public-key-file-box)
+      (let ([path (make-temporary-file "hd-update-pub~a.der")])
+        (call-with-output-file path #:exists 'truncate/replace
+          (lambda (out)
+            (write-bytes (base64-string->bytes update-public-key-b64) out)))
+        (set-box! public-key-file-box path)
+        path)))
 
 (define (sha256-file/hex path)
   (bytes->hex-string
@@ -304,13 +320,15 @@
 (define candidate-box (box #f))
 (define worker-thread-box (box #f))
 
-;; Download watchdog bounds. The copy loop below waits on read-bytes-avail!
-;; with no timeout, so a connection that stalls without RST/FIN parks the
-;; worker thread forever — visibly "stuck at N%" with the phase never
-;; moving. Two finite bounds keep the phase machine honest: no byte
-;; progress for the stall limit, or wall clock past the total limit, breaks
-;; the worker (the .partial cleanup runs, and the worker reports phase =
-;; error itself) so the UI always gets a terminal state.
+;; Set by perform-check! beside candidate-box; download-with-progress!
+;; needs the same updater-config for the delegated glaze transfer.
+(define config-box (box #f))
+
+;; Download watchdog bounds. The transfer now runs inside glaze's
+;; download-update (Waybill) with these same stall/total bounds passed
+;; explicitly; the watchdog below stays as the second line so a wedged
+;; worker still lands on a terminal phase even if the break races the
+;; transfer's own deadline error.
 (define download-stall-limit-seconds 120)
 (define download-total-limit-seconds (* 30 60))
 (define last-progress-seconds (box 0))
@@ -323,6 +341,7 @@
 
 (define (reset-update-state!)
   (set-box! candidate-box #f)
+  (set-box! config-box #f)
   (set-box! update-state
             (hasheq 'phase "idle"
                     'percent 0
@@ -380,7 +399,12 @@
 ;; Fetches and verifies the signed manifest, selects this platform's
 ;; artifact, and stores the candidate for start-download!. Returns a plain
 ;; hasheq; the route layer maps it onto the JSON response. Never raises.
-(define (perform-check!)
+;; Tests inject the fixture key file and loopback trust anchor; production
+;; defaults to the embedded key (materialized once) and system trust. The
+;; key is a path — glaze's verification reads it from disk.
+(define (perform-check!
+         #:public-key [public-key (ensure-public-key-file!)]
+         #:trusted-ca-file [trusted-ca-file #f])
   (reset-update-state!)
   (state-set! 'phase "checking")
   (with-handlers
@@ -388,47 +412,28 @@
         (lambda (e)
           (state-set! 'phase "idle")
           (hasheq 'status "error" 'message (exn-message e)))])
-    ;; The manifest trust path starts at the URL: glaze's open-update-input
-    ;; enforces HTTPS-only for the same reason — TLS-only is not a scheme
-    ;; check, and a config override pointing at http:// would downgrade the
-    ;; whole chain silently.
-    (unless (string-prefix? (manifest-url) "https://")
-      (error 'perform-check! "update manifest URL must use HTTPS"))
-    (define in (get-pure-port (string->url (manifest-url))
-                              '("User-Agent: HackDigest-Updater/1")
-                              #:redirections 10))
+    ;; The manifest trust path starts at the URL: glaze's fetch-update-manifest
+    ;; enforces HTTPS-only without userinfo for the same reason — TLS-only is
+    ;; not a scheme check, and a config override pointing at http:// would
+    ;; downgrade the whole chain silently. It also bounds the body (the 4 MiB
+    ;; cap below) and applies per-hop connect/stall/total deadlines before the
+    ;; exact-payload Ed25519 check runs, replacing the hand-rolled reader.
     (define manifest
-      (dynamic-wind
-        void
-        (lambda ()
-          ;; Bound the read, not just the verdict: checking the size after
-          ;; port->bytes would let a hostile server stream unbounded bytes
-          ;; into memory before the cap ever runs.
-          (define cap (* 4 1024 1024))
-          (define payload
-            (let loop ([acc (open-output-bytes)] [total 0])
-              (define buffer (make-bytes 65536))
-              (define count (read-bytes-avail! buffer in))
-              (cond
-                [(eof-object? count) (get-output-bytes acc)]
-                [else
-                 (define next (+ total count))
-                 (when (> next cap)
-                   (error 'perform-check! "update manifest exceeds 4 MiB"))
-                 (write-bytes buffer acc 0 count)
-                 (loop acc next)])))
-          (verify-manifest-signature (open-input-bytes payload)))
-        (lambda () (close-input-port in))))
+      (fetch-update-manifest (manifest-url) public-key
+                             #:key-id update-key-id
+                             #:maximum-bytes (* 4 1024 1024)
+                             #:trusted-ca-file trusted-ca-file))
     (define config
       (updater-config app-identifier
                       (current-app-version)
                       'stable
                       (platform-symbol)
                       (architecture-symbol)
-                      (embedded-public-key)
+                      public-key
                       update-key-id
                       (current-rollout-bucket)
                       maximum-download-bytes))
+    (set-box! config-box config)
     (define candidate
       (select-update config manifest
                      #:component 'app
@@ -464,54 +469,44 @@
               (string-append app-display-name "-" version
                              (installer-extension))))
 
-;; Streams with integer-percent progress; same limits as glaze's
-;; download-update. GitHub release asset URLs redirect to the CDN, so
-;; follow redirections (the 302-into-an-empty-body trap).
-(define (download-with-progress! candidate destination)
+;; Delegates the bounded HTTPS transfer to glaze's download-update (which
+;; rides Waybill): HTTPS-only redirects, signed size/digest enforcement
+;; before anything is published, staging with atomic placement, per-hop
+;; deadlines and byte caps all live there. This side keeps the HackDigest
+;; surface: integer-percent progress, the watchdog stall clock, and the
+;; destination contract. GitHub release asset URLs redirect to the CDN;
+;; the delegated path follows HTTPS redirects (the 302-into-an-empty-body
+;; trap) and rejects anything else.
+(define (download-with-progress! candidate destination
+                                 #:trusted-ca-file [trusted-ca-file #f])
+  (define config (unbox config-box))
+  (unless config
+    (error 'download-with-progress! "no update configuration; run a check first"))
   (define artifact (update-candidate-artifact candidate))
   (define total (update-artifact-size artifact))
-  (when (> total maximum-download-bytes)
-    (error 'download-update "signed artifact size exceeds the download limit"))
-  (unless (string-prefix? (update-artifact-url artifact) "https://")
-    (error 'download-update "signed artifact URL must use HTTPS"))
   (make-parent-directory* destination)
-  (define temporary (path-add-extension destination #".partial"))
-  (when (file-exists? temporary) (delete-file temporary))
-  ;; exn:break is not an exn:fail, but the watchdog raises exactly that to
-  ;; stop a stalled worker — either way the .partial must not survive.
-  (with-handlers ([(lambda (e) (or (exn:fail? e) (exn:break? e)))
-                   (lambda (e)
-                     (when (file-exists? temporary) (delete-file temporary))
-                     (raise e))])
-    (define in (get-pure-port (string->url (update-artifact-url artifact))
-                              '("User-Agent: HackDigest-Updater/1")
-                              #:redirections 10))
-    (dynamic-wind
-      void
-      (lambda ()
-        (call-with-output-file temporary
-          #:exists 'truncate/replace
-          #:mode 'binary
-          (lambda (out)
-            (define buffer (make-bytes 65536))
-            (let loop ([done 0] [last-percent -1])
-              (define count (read-bytes-avail! buffer in))
-              (unless (eof-object? count)
-                (write-bytes buffer out 0 count)
-                (define next (+ done count))
-                (when (> next maximum-download-bytes)
-                  (error 'download-update "update exceeds configured download limit"))
-                ;; Feed the watchdog's stall clock on every byte progress.
-                (set-box! last-progress-seconds (current-seconds))
-                (define percent
-                  (if (> total 0) (min 100 (quotient (* next 100) total)) 0))
-                (when (> percent last-percent) (state-set! 'percent percent))
-                (loop next percent))))))
-      (lambda () (close-input-port in)))
-    ;; size + SHA-256 against the signed manifest before the file is trusted
-    (verify-artifact! candidate temporary)
-    (rename-file-or-directory temporary destination #t)
-    destination))
+  ;; A previously interrupted attempt may have left a Waybill staging file
+  ;; next to the destination; it must not leak into the next run or the
+  ;; reveal step. Only ever touches our own updates directory.
+  (for ([stale (in-list (directory-list (ensure-updates-dir!)))])
+    (when (regexp-match? #rx"^waybill-download-" (path->string stale))
+      (with-handlers ([exn:fail? (lambda (_) #f)])
+        (delete-file (build-path (ensure-updates-dir!) stale)))))
+  (download-update config candidate destination
+                   #:progress
+                   (lambda (done)
+                     ;; Feed the watchdog's stall clock on every report.
+                     (set-box! last-progress-seconds (current-seconds))
+                     (define percent
+                       (if (> total 0) (min 100 (quotient (* done 100) total)) 0))
+                     (state-set! 'percent percent))
+                   ;; Match the former watchdog bounds exactly: no-byte stall
+                   ;; and total wall clock stay at 120s / 30min; the watchdog
+                   ;; remains as the second line (see start-download!).
+                   #:stall-timeout-seconds download-stall-limit-seconds
+                   #:total-timeout-seconds download-total-limit-seconds
+                   #:trusted-ca-file trusted-ca-file)
+  destination)
 
 ;; Runs on a backend worker thread; the frontend follows progress via
 ;; /api/update/state. Never raises: failures surface through the phase.
@@ -534,9 +529,10 @@
               (thread
                (lambda ()
                  ;; The watchdog breaks a stalled worker; exn:break is not an
-                 ;; exn:fail, so it needs its own arm — either way the .partial
-                 ;; is already gone (cleaned in download-with-progress!) and the
-                 ;; phase lands on error, never mid-flight.
+                 ;; exn:fail, so it needs its own arm — either way the phase
+                 ;; lands on error, never mid-flight. Waybill clears its own
+                 ;; staging on error; anything left behind by a hard break is
+                 ;; swept by the next download-with-progress! run.
                  (with-handlers
                      ([(lambda (e) (or (exn:fail? e) (exn:break? e)))
                        (lambda (e)
