@@ -21,6 +21,16 @@ releases and tags were withdrawn.
 
 ### Changed
 
+- The updater's manifest fetch and artifact download now delegate to
+  glaze's `fetch-update-manifest` / `download-update` (Waybill transport):
+  HTTPS-only redirects without userinfo, bounded bodies, per-hop
+  connect/stall/total deadlines, staged publication after signed
+  size/digest verification, and cancellation — replacing the hand-rolled
+  `get-pure-port` reader and copy loop. The watchdog bounds (120s stall /
+  30min total), integer-percent progress, and destination contract are
+  unchanged; a live loopback-TLS regression covers the delegated check,
+  download, digest-tamper rejection, destination preservation, and
+  plaintext-HTTP refusal.
 - The release workflow's tag validation now calls
   `scripts/check-release-version.sh` (the same offline gate CI runs on
   every push) instead of an inline copy of the same checks.

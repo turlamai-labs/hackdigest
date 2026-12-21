@@ -1,20 +1,24 @@
 #lang racket/base
 
-;; Updater tests: signed-manifest round trip, selection, and artifact
+;; Updater tests: signed-manifest round trip, selection, artifact
 ;; verification. Signature tests run against an ephemeral Ed25519 keypair
 ;; (OpenSSL 3 CLI is only needed to mint the fixture keys — production
 ;; verification uses the crypto/libcrypto FFI) and are skipped gracefully
-;; where no OpenSSL 3 exists. No network is involved.
+;; where no OpenSSL 3 exists. Network touches loopback TLS only (the live
+;; fixture at the bottom); nothing leaves the machine.
 
 (require crypto
          glaze/update
+         openssl
          json
          net/base64
          racket/file
+         racket/list
          racket/path
          racket/port
          racket/string
          racket/system
+         racket/tcp
          rackunit
          "../update.rkt")
 
@@ -264,3 +268,167 @@
                                   "https://example.invalid/x.zip"
                                   wrong-sha 1000 'zip '() #f 'app))
                 file))))
+
+
+;; ---- live loopback TLS: delegated fetch + download regression ----
+;;
+;; perform-check! and download-with-progress! now delegate to glaze's
+;; fetch-update-manifest / download-update (Waybill transport). This
+;; fixture serves a real signed manifest and artifact over loopback TLS
+;; from a test CA, with a Racket HTTPS server framing responses with an
+;; exact Content-Length. Certificate and hostname verification stay
+;; enabled. Certificates are minted with the OpenSSL 3 CLI; skip
+;; conditions match the signing fixtures above.
+
+(define (openssl-run! . args)
+  (unless (zero? (apply system*/exit-code openssl args))
+    (error 'tls-fixture "openssl failed: ~s" args)))
+
+(define (handle-loopback-request! in out responses)
+  (define request-line (read-line in 'any))
+  (let eat ()
+    (define header (read-line in 'any))
+    (unless (or (eof-object? header)
+                (member (string-trim header) (list "" "\r")))
+      (eat)))
+  (define m (and (string? request-line)
+                 (regexp-match #px"^GET\\s+([^\\s]+)" request-line)))
+  (define body (and m (hash-ref responses (cadr m) #f)))
+  (cond
+    [(not body)
+     (fprintf out "HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")]
+    [else
+     (fprintf out "HTTP/1.0 200 OK\r\nContent-Length: ~a\r\nContent-Type: application/octet-stream\r\nConnection: close\r\n\r\n"
+              (bytes-length body))
+     (write-bytes body out)]))
+
+(define (serve-loopback-forever! listener ctx responses stopped?)
+  (let loop ()
+    (define closed? #f)
+    (with-handlers
+        ([exn:break? (lambda (_) (void))]
+         [exn:fail? (lambda (_) (unless (or closed? (unbox stopped?)) (loop)))])
+      (define-values (raw-in raw-out) (tcp-accept listener))
+      (define-values (in out)
+        (ports->ssl-ports raw-in raw-out #:mode 'accept #:context ctx))
+      (dynamic-wind
+        void
+        (lambda () (handle-loopback-request! in out responses))
+        (lambda ()
+          (set! closed? #t)
+          (with-handlers ([exn:fail? (lambda (_) #f)])
+            (close-input-port in))
+          (with-handlers ([exn:fail? (lambda (_) #f)])
+            (close-output-port out))))
+      (loop))))
+
+(define (start-loopback-server! cert-path key-path responses)
+  (define ctx (ssl-make-server-context))
+  (ssl-load-certificate-chain! ctx (path->string cert-path))
+  (ssl-load-private-key! ctx (path->string key-path))
+  (define listener (tcp-listen 0 8 #t "127.0.0.1"))
+  (define-values (_h port _rh _rp) (tcp-addresses listener #t))
+  (define stopped? (box #f))
+  (define server-thread
+    (thread
+     (lambda ()
+       (serve-loopback-forever! listener ctx responses stopped?))))
+  (define (stop!)
+    (set-box! stopped? #t)
+    (break-thread server-thread)
+    (with-handlers ([exn:fail? (lambda (_) #f)])
+      (tcp-close listener)))
+  (list stop! port))
+(when private-key
+  (define dir (make-temporary-file "hd-update-tls~a" 'directory))
+  (define ca-key (build-path dir "ca.key"))
+  (define ca-cert (build-path dir "ca.pem"))
+  (define server-key (build-path dir "server.key"))
+  (define server-csr (build-path dir "server.csr"))
+  (define server-cert (build-path dir "server.pem"))
+  (with-handlers
+      ([exn:fail?
+        (lambda (e) (displayln (format "skip: live TLS fixture (~a)" (exn-message e))))])
+    (openssl-run! "req" "-x509" "-newkey" "rsa:2048" "-nodes"
+                  "-keyout" (path->string ca-key) "-out" (path->string ca-cert)
+                  "-days" "1" "-subj" "/CN=HD Test CA")
+    (openssl-run! "req" "-newkey" "rsa:2048" "-nodes"
+                  "-keyout" (path->string server-key) "-out" (path->string server-csr)
+                  "-subj" "/CN=127.0.0.1" "-addext" "subjectAltName=IP:127.0.0.1")
+    (openssl-run! "x509" "-req" "-in" (path->string server-csr)
+                  "-CA" (path->string ca-cert) "-CAkey" (path->string ca-key)
+                  "-CAcreateserial" "-days" "1"
+                  "-copy_extensions" "copy"
+                  "-out" (path->string server-cert))
+    (define artifact-bytes
+      (bytes-append #"HackDigest TLS fixture payload\n"
+                    (make-bytes 2048 65)))
+    (define ca-path (path->string ca-cert))
+    (define key-path (path->string (build-path test-dir "public.pem")))
+    (define good-sha (bytes->hex-string (sha256-bytes artifact-bytes)))
+    (define wrong-sha (make-string 64 #\b))
+    (define responses (make-hash))
+    (define port #f)
+    (define (install-manifest! sha)
+      (define manifest
+        (update-manifest app-identifier "9.9.9" 1 'stable
+                         "2026-10-10T00:00:00Z" "0.0.0" #f #t 100
+                         (for/list ([target (in-list '((macos arm64 zip)
+                                                       (macos x64 zip)
+                                                       (windows x64 zip)
+                                                       (linux x64 tar.gz)
+                                                       (linux arm64 tar.gz)))])
+                           (update-artifact (car target) (cadr target)
+                                            (format "https://127.0.0.1:~a/payload.bin" port)
+                                            sha (bytes-length artifact-bytes)
+                                            (caddr target) '() #f 'app))))
+      (define payload (update-manifest->payload-bytes manifest))
+      (hash-set! responses "/update-manifest.json"
+                 (string->bytes/utf-8
+                  (jsexpr->string (payload->wrapper payload (pk-sign private-key payload))))))
+    (hash-set! responses "/payload.bin" artifact-bytes)
+    (define server (start-loopback-server! server-cert server-key responses))
+    (define stop! (first server))
+    (set! port (second server))
+    (install-manifest! good-sha)
+    ;; Hermetic updates directory: the delegated check/download write into
+    ;; the fixture dir via the same HACKDIGEST_DATA_DIR sandbox the other
+    ;; suites use; the previous value (possibly none) is restored after.
+    (define previous-data-dir (getenv "HACKDIGEST_DATA_DIR"))
+    (dynamic-wind
+      (lambda ()
+        (putenv "HACKDIGEST_DATA_DIR" (path->string dir)))
+      (lambda ()
+        (define base (format "https://127.0.0.1:~a" port))
+        (test-case "delegated check and download verify over TLS"
+          (define result
+            (parameterize ([current-update-base-url base])
+              (perform-check! #:public-key key-path #:trusted-ca-file ca-path)))
+          (check-equal? (hash-ref result 'status) "available")
+          (define destination (build-path dir "downloaded.bin"))
+          (download-with-progress! (unbox candidate-box) destination
+                                   #:trusted-ca-file ca-path)
+          (check-equal? (file->bytes destination) artifact-bytes)
+          (check-equal? (hash-ref (update-state-snapshot) 'percent) 100))
+        (test-case "a flipped digest rejects and preserves the destination"
+          (install-manifest! wrong-sha)
+          (define result
+            (parameterize ([current-update-base-url base])
+              (perform-check! #:public-key key-path #:trusted-ca-file ca-path)))
+          (check-equal? (hash-ref result 'status) "available")
+          (define destination (build-path dir "downloaded.bin"))
+          (check-exn
+           exn:fail?
+           (lambda ()
+             (download-with-progress! (unbox candidate-box) destination
+                                      #:trusted-ca-file ca-path)))
+          ;; the previously verified destination is untouched by the failure
+          (check-equal? (file->bytes destination) artifact-bytes))
+        (test-case "plaintext HTTP is refused by the delegated fetch"
+          (define result
+            (parameterize ([current-update-base-url (format "http://127.0.0.1:~a" port)])
+              (perform-check! #:public-key key-path)))
+          (check-equal? (hash-ref result 'status) "error")))
+      (lambda ()
+        (stop!)
+        (putenv "HACKDIGEST_DATA_DIR" (or previous-data-dir ""))))))
