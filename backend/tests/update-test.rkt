@@ -391,8 +391,13 @@
     (define stop! (first server))
     (set! port (second server))
     (install-manifest! good-sha)
+    ;; Hermetic updates directory: the delegated check/download write into
+    ;; the fixture dir via the same HACKDIGEST_DATA_DIR sandbox the other
+    ;; suites use; the previous value (possibly none) is restored after.
+    (define previous-data-dir (getenv "HACKDIGEST_DATA_DIR"))
     (dynamic-wind
-      void
+      (lambda ()
+        (putenv "HACKDIGEST_DATA_DIR" (path->string dir)))
       (lambda ()
         (define base (format "https://127.0.0.1:~a" port))
         (test-case "delegated check and download verify over TLS"
@@ -425,4 +430,5 @@
               (perform-check! #:public-key key-path)))
           (check-equal? (hash-ref result 'status) "error")))
       (lambda ()
-        (stop!)))))
+        (stop!)
+        (putenv "HACKDIGEST_DATA_DIR" (or previous-data-dir ""))))))
