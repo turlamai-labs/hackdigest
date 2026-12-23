@@ -62,6 +62,9 @@ jobs:
       - name: Backend tests
         run: raco test backend/tests/
 
+      - name: Agent operations doc is up to date
+        run: racket backend/operations.rkt | diff -u docs/AGENT-OPERATIONS.md -
+
       - name: Application schema compatibility
         run: raco glaze schema check --json
 
