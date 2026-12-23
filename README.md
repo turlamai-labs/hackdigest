@@ -64,6 +64,25 @@ HN veterans get their muscle memory back: **j/k** move the selection,
 3. **Daily digest** — this morning's front page as a two-minute read in your
    language, before you decide what's worth opening.
 
+## Command line
+
+`racket cli/main.rkt` is a small one-shot companion to the app for scripts
+and agents. Every command prints one JSON object and exits 0 on success,
+1 on failure, 2 on a usage error.
+
+```sh
+racket cli/main.rkt fetch --feed top --limit 30 --output stories.json
+racket cli/main.rkt digest stories.json --lang en --top 10
+racket cli/main.rkt operations
+```
+
+`fetch` reads a Hacker News feed (top / new / best / ask / show / job) and
+writes the story list; `digest` turns such a file into a deterministic,
+offline front-page summary (totals, top stories, most linked domains) in
+English or Chinese. The model-written story, thread and daily digests need
+an API key and stay in the app. The full table is in
+[docs/AGENT-OPERATIONS.md](docs/AGENT-OPERATIONS.md).
+
 ## Current development scope
 
 All client features use your own model provider key. Provider usage charges and rate limits apply. The product is focused on reliable native transport, private key storage, caching and recovery; no commercial hosted subscription, trial or desktop activation is in development. Legacy hosted settings can map to a custom endpoint without enabling paid access.
@@ -110,6 +129,7 @@ hackdigest/
 ├── backend/          Racket host on Glaze: storage, LLM proxy, app shell
 ├── apps/desktop/     React frontend (built to dist/, served by the host)
 ├── packages/core/    shared TypeScript core: HN API, storage, BYOK presets
+├── cli/             one-shot command line entry (see docs/AGENT-OPERATIONS.md)
 ├── design/           DESIGN.md visual contract + HTML prototypes (design gate)
 ├── assets/           app icon source (assets/icon-1024.png)
 ├── site/             product site (hackdigest.jrtx.site)

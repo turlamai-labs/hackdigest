@@ -25,6 +25,12 @@ Before changing routes run `raco glaze schema check --json`; update the baseline
 Validate with `raco test backend/tests/`, `pnpm test`, `pnpm check`, and `pnpm build`.
 Do not replace a failed native WebView with an external browser. All three platforms default to the native transport; `HACKDIGEST_TRANSPORT=http` is the explicit dev adapter (`GLAZE_API_TOKEN` applies to that adapter only). The release pipeline runs a packaged native selftest (`HACKDIGEST_SELFTEST=1`) on every platform before publishing.
 
+## Agent 入口（一次性命令行）
+
+- 入口 `racket cli/main.rkt <command>`，只有三个命令：`fetch`（拉 Hacker News 某个榜单到 JSON，需联网）、`digest`（对现成的 stories.json 做离线、结果确定的首页摘要）、`operations`（打印操作表本身）。每条命令只输出一个 JSON 对象，先看 `ok`；退出码 0 成功、1 失败、2 用法错误。
+- 操作表真源是 `backend/operations.rkt`，`docs/AGENT-OPERATIONS.md` 由它渲染（`racket backend/operations.rkt`），CI 检查文档没漂移；改命令先改表。契约测试在 `backend/tests/cli-test.rkt`（含 golden 文件）。
+- 模型写的线程摘要 / TL;DR / 每日 digest 需要 API key，只在应用里做，不进 CLI。
+
 
 ## 组合定位（Portfolio placement）
 
