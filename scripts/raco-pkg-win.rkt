@@ -1,10 +1,14 @@
 #lang racket/base
-;; `raco pkg` with the CA bundle shipped by Git for Windows as the only
-;; verify source. Invoked by scripts/raco-pkg.sh on Windows runners, where
-;; Racket's walk through the system ROOT store dies on a certificate OpenSSL
-;; cannot decode. Arguments are the `raco pkg` arguments without "pkg".
+;; `raco pkg` with a single PEM CA bundle as the only verify source.
+;; Invoked by scripts/raco-pkg.sh on Windows runners, where Racket's walk
+;; through the system ROOT store dies on a certificate OpenSSL cannot decode.
+;; RACKET_CA_BUNDLE must name the bundle; arguments are the `raco pkg`
+;; arguments without "pkg".
 (require openssl)
 
-(ssl-default-verify-sources
- (list (build-path "C:/Program Files/Git/mingw64/etc/ssl/certs/ca-bundle.crt")))
+(define bundle (getenv "RACKET_CA_BUNDLE"))
+(unless (and bundle (file-exists? bundle))
+  (error 'raco-pkg-win "RACKET_CA_BUNDLE must name an existing CA bundle; got ~e" bundle))
+(printf "raco-pkg: verify source ~a\n" bundle)
+(ssl-default-verify-sources (list bundle))
 (dynamic-require '(submod pkg/main main) #f)
