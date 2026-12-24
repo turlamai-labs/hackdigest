@@ -67,9 +67,6 @@ jobs:
           - arch: arm64
             runner: macos-latest
             racket-arch: arm64
-          - arch: x64
-            runner: macos-15-intel
-            racket-arch: x64
     env:
       # Production signing lights up as soon as the account-level secrets
       # exist (Developer ID p12 + App Store Connect API key). Credential
@@ -1225,7 +1222,7 @@ jobs:
           VERSION="$(printf '%s' "$GITHUB_REF_NAME" | cut -c2-)"
           mkdir -p public
           for suffix in \
-            macos-arm64.dmg macos-arm64.zip macos-x64.dmg macos-x64.zip \
+            macos-arm64.dmg macos-arm64.zip \
             windows-x64.msi windows-x64.zip \
             linux-arm64.tar.gz linux-arm64.zip linux-x64.tar.gz linux-x64.zip \
             linux-arm64.deb linux-x64.deb \
@@ -1243,7 +1240,7 @@ jobs:
           test -s dist/update-manifest.json
           cp dist/update-manifest.json public/
           (cd public && sha256sum hackdigest-* | LC_ALL=C sort -k2 > SHA256SUMS && sha256sum -c SHA256SUMS)
-          test "$(grep -c '^' public/SHA256SUMS)" -eq 18
+          test "$(grep -c '^' public/SHA256SUMS)" -eq 16
       - name: Publish release (notes from CHANGELOG)
         env:
           GH_TOKEN: ${{ github.token }}

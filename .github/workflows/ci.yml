@@ -88,8 +88,6 @@ jobs:
             racket-arch: x64
           - os: macos-latest
             racket-arch: arm64
-          - os: macos-15-intel
-            racket-arch: x64
           - os: windows-latest
             racket-arch: x64
     env:
