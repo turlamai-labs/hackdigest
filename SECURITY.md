@@ -38,7 +38,7 @@ In scope:
   signed manifest, and key handling (`backend/update.rkt`,
   `backend/update-check.rkt`, `scripts/make-update-manifest.sh`,
   `scripts/update-keys.sh`; key id `hackdigest-2026-10`). The update
-  channel resolves against the canonical `turlamai/hackdigest` GitHub
+  channel resolves against the canonical `turlamai-labs/hackdigest` GitHub
   Releases; anything that would redirect it elsewhere is a bug.
 - The host/backend boundary: hosts render and drive the flow; the
   Racket backend (`backend/main.rkt`, contract in `glaze.rktd` /

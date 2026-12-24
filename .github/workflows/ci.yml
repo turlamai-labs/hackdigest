@@ -52,7 +52,7 @@ jobs:
 
       # Verified Glaze merge SHA of the canonical update contract (#259).
       - name: Install glaze
-        run: raco pkg install --auto --no-docs --skip-installed git+https://github.com/turlamai/glaze.git#c6e189a4ac51e738c321a4f51ad60004a1e1fffe
+        run: raco pkg install --auto --no-docs --skip-installed git+https://github.com/turlamai-labs/glaze.git#c6e189a4ac51e738c321a4f51ad60004a1e1fffe
 
       # the updater verifies manifests through the crypto package (libcrypto
       # FFI bundled with the Racket distribution)
@@ -113,7 +113,7 @@ jobs:
       - name: Install pinned Glaze and crypto
         shell: bash
         run: |
-          bash scripts/raco-pkg.sh install --auto --no-docs --skip-installed git+https://github.com/turlamai/glaze.git#c6e189a4ac51e738c321a4f51ad60004a1e1fffe
+          bash scripts/raco-pkg.sh install --auto --no-docs --skip-installed git+https://github.com/turlamai-labs/glaze.git#c6e189a4ac51e738c321a4f51ad60004a1e1fffe
           bash scripts/raco-pkg.sh install --auto --no-docs --skip-installed crypto
       - name: Install WebKitGTK for Linux
         if: runner.os == 'Linux'

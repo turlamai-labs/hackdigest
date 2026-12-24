@@ -20,11 +20,11 @@ require 'refusing unsigned release'
 if grep -Fq 'release ships without an update manifest' "$release"; then
   echo 'unsafe optional update manifest fallback remains' >&2; exit 1
 fi
-grep -Fq 'https://github.com/turlamai/hackdigest/releases' "$backend"
-grep -Fq 'https://github.com/turlamai/hackdigest/releases/download' "$signer"
+grep -Fq 'https://github.com/turlamai-labs/hackdigest/releases' "$backend"
+grep -Fq 'https://github.com/turlamai-labs/hackdigest/releases/download' "$signer"
 # update-check.rkt (startup detection) must also name only the canonical
 # origin: the legacy-org endpoints 404 and silently disable the banner.
-grep -Fq '/repos/turlamai/hackdigest/releases/latest' "$update_check"
+grep -Fq '/repos/turlamai-labs/hackdigest/releases/latest' "$update_check"
 # Include shipped desktop source so the user-facing GitHub button cannot
 # regress to the renamed owner while backend-only signing tests still pass.
 if grep -R -F -q 'turinglambdaai/hackdigest' \
