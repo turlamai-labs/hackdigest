@@ -32,17 +32,17 @@
 (test-case "manifest url joins the moving latest location"
   (parameterize ([current-update-base-url #f])
     (check-equal? (manifest-url)
-                  "https://dl.jrtx.site/turlamai/hackdigest/releases/latest/download/update-manifest.json")
+                  "https://dl.jrtx.site/turlamai-labs/hackdigest/releases/latest/download/update-manifest.json")
     (check-equal? (github-manifest-url)
-                  "https://github.com/turlamai/hackdigest/releases/latest/download/update-manifest.json"))
+                  "https://github.com/turlamai-labs/hackdigest/releases/latest/download/update-manifest.json"))
   (parameterize ([current-update-base-url "http://127.0.0.1:9/feed"])
     (check-equal? (manifest-url)
                   "http://127.0.0.1:9/feed/update-manifest.json")))
 
 (test-case "installer urls move to the download edge, others stay"
   (check-equal? (artifact-url-on
-                 "https://github.com/turlamai/hackdigest/releases/download/v1.2.3/hd.zip")
-                "https://dl.jrtx.site/turlamai/hackdigest/releases/download/v1.2.3/hd.zip")
+                 "https://github.com/turlamai-labs/hackdigest/releases/download/v1.2.3/hd.zip")
+                "https://dl.jrtx.site/turlamai-labs/hackdigest/releases/download/v1.2.3/hd.zip")
   (check-equal? (artifact-url-on "https://other.example/hd.zip") "https://other.example/hd.zip"))
 
 (test-case "install mode is one of the documented kinds"

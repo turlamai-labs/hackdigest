@@ -1,8 +1,8 @@
 [
   {"id": 101, "title": "Racket 9.3 released", "url": "https://racket-lang.org/blog/9.3", "score": 420, "comments": 88, "domain": "racket-lang.org", "time": 1798000000, "by": "alice"},
   {"id": 102, "title": "Ask HN: How do you review embedded C?", "url": null, "score": 210, "comments": 311, "domain": null, "time": 1798000100, "by": "bob"},
-  {"id": 103, "title": "Show HN: A terminal UI in Racket", "url": "https://github.com/turlamai/patchbay", "score": 210, "comments": 45, "domain": "github.com", "time": 1798000200, "by": "carol"},
+  {"id": 103, "title": "Show HN: A terminal UI in Racket", "url": "https://github.com/turlamai-labs/patchbay", "score": 210, "comments": 45, "domain": "github.com", "time": 1798000200, "by": "carol"},
   {"id": 104, "title": "The CAN bus explained", "url": "https://en.wikipedia.org/wiki/CAN_bus", "score": 97, "comments": 12, "domain": "en.wikipedia.org", "time": 1798000300, "by": "dave"},
-  {"id": 105, "title": "Glaze 0.19 ships", "url": "https://github.com/turlamai/glaze/releases", "score": 64, "comments": 7, "domain": "github.com", "time": 1798000400, "by": "erin"},
-  {"id": 106, "title": "Hacker News API in Racket", "url": "https://github.com/turlamai/hackdigest", "score": 35, "comments": 2, "domain": "github.com", "time": 1798000500, "by": "frank"}
+  {"id": 105, "title": "Glaze 0.19 ships", "url": "https://github.com/turlamai-labs/glaze/releases", "score": 64, "comments": 7, "domain": "github.com", "time": 1798000400, "by": "erin"},
+  {"id": 106, "title": "Hacker News API in Racket", "url": "https://github.com/turlamai-labs/hackdigest", "score": 35, "comments": 2, "domain": "github.com", "time": 1798000500, "by": "frank"}
 ]

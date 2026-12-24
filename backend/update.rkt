@@ -99,7 +99,7 @@
 
 (define app-display-name "HackDigest")
 (define release-page-base
-  "https://github.com/turlamai/hackdigest/releases")
+  "https://github.com/turlamai-labs/hackdigest/releases")
 
 (define maximum-download-bytes (* 800 1024 1024))
 
@@ -120,7 +120,7 @@
 ;; fallback; nothing about trust changes, because the manifest signature and
 ;; the artifact size/SHA-256 are verified whichever host delivered the bytes.
 (define edge-update-base-url
-  "https://dl.jrtx.site/turlamai/hackdigest/releases/latest/download")
+  "https://dl.jrtx.site/turlamai-labs/hackdigest/releases/latest/download")
 
 (define github-update-base-url
   (string-append release-page-base "/latest/download"))
@@ -255,8 +255,8 @@
 
 ;; A GitHub release asset URL moved to the download edge; any other URL is
 ;; returned unchanged.
-(define (edge-release-base) "https://dl.jrtx.site/turlamai/hackdigest/releases/download")
-(define (github-release-base) "https://github.com/turlamai/hackdigest/releases/download")
+(define (edge-release-base) "https://dl.jrtx.site/turlamai-labs/hackdigest/releases/download")
+(define (github-release-base) "https://github.com/turlamai-labs/hackdigest/releases/download")
 (define (artifact-url-on url)
   (if (string-prefix? url (github-release-base))
       (string-append (edge-release-base)

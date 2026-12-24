@@ -115,7 +115,7 @@ jobs:
 
       - name: Install glaze
         shell: bash
-        run: bash scripts/raco-pkg.sh install --auto --no-docs --skip-installed git+https://github.com/turlamai/glaze.git#c6e189a4ac51e738c321a4f51ad60004a1e1fffe
+        run: bash scripts/raco-pkg.sh install --auto --no-docs --skip-installed git+https://github.com/turlamai-labs/glaze.git#c6e189a4ac51e738c321a4f51ad60004a1e1fffe
 
       # the updater verifies manifests through the crypto package (libcrypto
       # FFI bundled with the Racket distribution)
@@ -401,7 +401,7 @@ jobs:
 
       - name: Install glaze
         shell: bash
-        run: bash scripts/raco-pkg.sh install --auto --no-docs --skip-installed git+https://github.com/turlamai/glaze.git#c6e189a4ac51e738c321a4f51ad60004a1e1fffe
+        run: bash scripts/raco-pkg.sh install --auto --no-docs --skip-installed git+https://github.com/turlamai-labs/glaze.git#c6e189a4ac51e738c321a4f51ad60004a1e1fffe
 
       # the updater verifies manifests through the crypto package (libcrypto
       # FFI bundled with the Racket distribution)
@@ -540,7 +540,7 @@ jobs:
           Priority: optional
           Installed-Size: $installed_size
           Depends: libwebkit2gtk-4.1-0 | libwebkit2gtk-4.0-37, libgtk-3-0, libssl3, xdg-utils
-          Homepage: https://github.com/turlamai/hackdigest
+          Homepage: https://github.com/turlamai-labs/hackdigest
           Description: Hacker News reader with built-in translation and AI digests
            HackDigest turns Hacker News into your language: on-demand translation
            of stories and comment threads, three-layer AI digests (article TL;DR,
@@ -649,7 +649,7 @@ jobs:
           Release:        1
           Summary:        Hacker News reader with built-in translation and AI digests
           License:        AGPL-3.0
-          URL:            https://github.com/turlamai/hackdigest
+          URL:            https://github.com/turlamai-labs/hackdigest
           BuildArch:      __HD_ARCH__
           Requires:       gtk3
           Requires:       webkit2gtk4.1
@@ -894,7 +894,7 @@ jobs:
 
       - name: Install glaze
         shell: bash
-        run: bash scripts/raco-pkg.sh install --auto --no-docs --skip-installed git+https://github.com/turlamai/glaze.git#c6e189a4ac51e738c321a4f51ad60004a1e1fffe
+        run: bash scripts/raco-pkg.sh install --auto --no-docs --skip-installed git+https://github.com/turlamai-labs/glaze.git#c6e189a4ac51e738c321a4f51ad60004a1e1fffe
 
       # the updater verifies manifests through the crypto package (libcrypto
       # FFI bundled with the Racket distribution)
@@ -1186,7 +1186,7 @@ jobs:
 
       - name: Install glaze and crypto
         run: |
-          raco pkg install --auto --no-docs --skip-installed git+https://github.com/turlamai/glaze.git#c6e189a4ac51e738c321a4f51ad60004a1e1fffe crypto
+          raco pkg install --auto --no-docs --skip-installed git+https://github.com/turlamai-labs/glaze.git#c6e189a4ac51e738c321a4f51ad60004a1e1fffe crypto
 
       - uses: actions/download-artifact@v4
         with:
@@ -1256,19 +1256,19 @@ jobs:
             on {print}
           ' CHANGELOG.md > /tmp/notes.md
           test -s /tmp/notes.md || { echo "::error::Missing CHANGELOG section $VERSION"; exit 1; }
-          if gh release view "$GITHUB_REF_NAME" -R turlamai/hackdigest >/dev/null 2>&1; then
-            gh release edit "$GITHUB_REF_NAME" -R turlamai/hackdigest --notes-file /tmp/notes.md
-            gh release upload "$GITHUB_REF_NAME" public/* --clobber -R turlamai/hackdigest
+          if gh release view "$GITHUB_REF_NAME" -R turlamai-labs/hackdigest >/dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" -R turlamai-labs/hackdigest --notes-file /tmp/notes.md
+            gh release upload "$GITHUB_REF_NAME" public/* --clobber -R turlamai-labs/hackdigest
           else
             gh release create "$GITHUB_REF_NAME" public/* \
-              -R turlamai/hackdigest \
+              -R turlamai-labs/hackdigest \
               --title "HackDigest $VERSION" \
               --notes-file /tmp/notes.md
           fi
-          gh release view "$GITHUB_REF_NAME" -R turlamai/hackdigest --json assets --jq '.assets[].name' |
+          gh release view "$GITHUB_REF_NAME" -R turlamai-labs/hackdigest --json assets --jq '.assets[].name' |
             while IFS= read -r name; do
               if [ ! -f "public/$name" ]; then
-                gh release delete-asset "$GITHUB_REF_NAME" "$name" --yes -R turlamai/hackdigest
+                gh release delete-asset "$GITHUB_REF_NAME" "$name" --yes -R turlamai-labs/hackdigest
               fi
             done
       - name: Attest public build provenance
