@@ -12,23 +12,31 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*)
+    # The runner's bash may resolve `git` to an MSYS2 toolchain that ships no
+    # bundle, so look under the bash installation (Git for Windows) and the
+    # known toolchain layouts rather than trusting PATH.
+    bash_root="$(cygpath -m "$(dirname "$(dirname "$BASH")")")"
     bundle=""
-    git_root="$(dirname "$(dirname "$(command -v git)")")"
     for candidate in \
       "$(git config --system --get http.sslCAInfo || true)" \
       "$(git config --global --get http.sslCAInfo || true)" \
-      "$git_root/mingw64/etc/ssl/certs/ca-bundle.crt" \
-      "$git_root/mingw64/ssl/certs/ca-bundle.crt" \
-      "$git_root/usr/ssl/certs/ca-bundle.crt" \
-      "/c/Program Files/Git/mingw64/etc/ssl/certs/ca-bundle.crt" \
-      "/c/Program Files/Git/mingw64/ssl/certs/ca-bundle.crt" \
-      "/c/Windows/System32/curl-ca-bundle.crt"; do
+      "$bash_root/mingw64/etc/ssl/certs/ca-bundle.crt" \
+      "$bash_root/mingw64/ssl/certs/ca-bundle.crt" \
+      "$bash_root/usr/ssl/certs/ca-bundle.crt" \
+      "C:/Program Files/Git/mingw64/etc/ssl/certs/ca-bundle.crt" \
+      "C:/Program Files/Git/mingw64/ssl/certs/ca-bundle.crt" \
+      "/ucrt64/etc/ssl/certs/ca-bundle.crt" \
+      "/ucrt64/ssl/certs/ca-bundle.crt" \
+      "/mingw64/etc/ssl/certs/ca-bundle.crt" \
+      "/usr/ssl/certs/ca-bundle.crt"; do
       if [ -n "$candidate" ] && [ -f "$candidate" ]; then bundle="$candidate"; break; fi
     done
     if [ -z "$bundle" ]; then
-      echo "raco-pkg.sh: no CA bundle found (git at $git_root)" >&2
-      ls "$git_root/mingw64/etc/ssl/certs" "$git_root/mingw64/ssl/certs" "$git_root/usr/ssl/certs" /c/Windows/System32/curl-ca-bundle.crt 2>&1 | sed 's/^/  /' >&2 || true
-      exit 1
+      # Last resort: fetch the curl CA bundle with PowerShell (.NET validates
+      # through SChannel, which does not choke on the runner's store).
+      bundle="$RUNNER_TEMP/cacert.pem"
+      pwsh -NoProfile -Command "Invoke-WebRequest -Uri 'https://curl.se/ca/cacert.pem' -OutFile '$(cygpath -w "$bundle")'" \
+        || { echo "raco-pkg.sh: no CA bundle found (bash at $bash_root)" >&2; exit 1; }
     fi
     RACKET_CA_BUNDLE="$(cygpath -m "$bundle")" exec racket "$here/raco-pkg-win.rkt" "$@"
     ;;
