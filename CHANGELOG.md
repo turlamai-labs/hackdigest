@@ -7,6 +7,10 @@ releases and tags were withdrawn.
 
 ## Unreleased
 
+### Changed
+
+- Intel macOS is dropped: macOS is Apple silicon only, so releases and the packaged CI gate no longer build or ship the macos-x64 package, and the update feed carries the arm64 package alone.
+
 ### Added
 
 - One-shot command line (`racket cli/main.rkt`): `fetch` writes a Hacker

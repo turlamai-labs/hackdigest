@@ -27,7 +27,7 @@ three platforms:
 
 | Platform | Artifacts |
 |---|---|
-| macOS (Apple Silicon / Intel) | `hackdigest-<version>-macos-<arch>.dmg` + portable `.zip` (both architectures) |
+| macOS (Apple silicon) | `hackdigest-<version>-macos-arm64.dmg` + portable `.zip` |
 | Linux (x64 / arm64) | `hackdigest-<version>-linux-<arch>`: `.tar.gz` + `.deb` + `.rpm` + `.AppImage` + `.flatpak` + portable `.zip` — every format on both architectures |
 | Windows 10/11 (x64) | `hackdigest-<version>-windows-x64.msi` + portable `.zip` |
 
