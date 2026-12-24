@@ -60,6 +60,10 @@
          architecture-symbol
          installer-extension
          manifest-url
+         github-manifest-url
+         github-update-base-url
+         artifact-url-on
+         candidate-on-edge
          update-state-snapshot
          reset-update-state!
          set-update-error!
@@ -110,8 +114,18 @@
 ;; Tests point this at an unreachable/local URL instead of the network.
 (define current-update-base-url (make-parameter #f))
 
-(define default-update-base-url
+;; dl.jrtx.site is a Cloudflare worker in front of the GitHub release: the
+;; same signed manifest and the same artifact, served from a node that is
+;; reachable from mainland China. The edge is tried first and GitHub is the
+;; fallback; nothing about trust changes, because the manifest signature and
+;; the artifact size/SHA-256 are verified whichever host delivered the bytes.
+(define edge-update-base-url
+  "https://dl.jrtx.site/turlamai/hackdigest/releases/latest/download")
+
+(define github-update-base-url
   (string-append release-page-base "/latest/download"))
+
+(define default-update-base-url edge-update-base-url)
 
 ;; Sticky staged-rollout bucket 0..99; main.rkt seeds it from the kv store
 ;; once per launch so an installation stays in the same bucket.
@@ -233,6 +247,29 @@
    (string-trim (or (current-update-base-url) default-update-base-url)
                 "/" #:right? #t)
    "/update-manifest.json"))
+
+;; The same manifest on GitHub, used when the edge cannot be reached or
+;; answers something that does not verify.
+(define (github-manifest-url)
+  (string-append github-update-base-url "/update-manifest.json"))
+
+;; A GitHub release asset URL moved to the download edge; any other URL is
+;; returned unchanged.
+(define (edge-release-base) "https://dl.jrtx.site/turlamai/hackdigest/releases/download")
+(define (github-release-base) "https://github.com/turlamai/hackdigest/releases/download")
+(define (artifact-url-on url)
+  (if (string-prefix? url (github-release-base))
+      (string-append (edge-release-base)
+                     (substring url (string-length (github-release-base))))
+      url))
+
+;; The candidate with its installer URL moved to the download edge. Size and
+;; SHA-256 stay the signed values, so the edge cannot substitute a file.
+(define (candidate-on-edge candidate)
+  (define artifact (update-candidate-artifact candidate))
+  (struct-copy update-candidate candidate
+    [artifact (struct-copy update-artifact artifact
+                 [url (artifact-url-on (update-artifact-url artifact))])]))
 
 ;; ---------- paths ----------
 
@@ -369,6 +406,14 @@
 
 ;; ---------- check ----------
 
+;; glaze's fetch-update-manifest: HTTPS-only, bounded body, per-hop
+;; deadlines, then the exact-payload Ed25519 check.
+(define (fetch-signed-manifest url public-key trusted-ca-file)
+  (fetch-update-manifest url public-key
+                         #:key-id update-key-id
+                         #:maximum-bytes (* 4 1024 1024)
+                         #:trusted-ca-file trusted-ca-file))
+
 ;; Shape the /api/update/check response. Falls back to the R1 GitHub-API
 ;; check when the signed feed is unavailable (a release published without
 ;; the signing secret, for instance) — those updates degrade honestly to
@@ -419,10 +464,13 @@
     ;; cap below) and applies per-hop connect/stall/total deadlines before the
     ;; exact-payload Ed25519 check runs, replacing the hand-rolled reader.
     (define manifest
-      (fetch-update-manifest (manifest-url) public-key
-                             #:key-id update-key-id
-                             #:maximum-bytes (* 4 1024 1024)
-                             #:trusted-ca-file trusted-ca-file))
+      (if (current-update-base-url)
+          (fetch-signed-manifest (manifest-url) public-key trusted-ca-file)
+          (with-handlers
+              ([exn:fail?
+                (lambda (_)
+                  (fetch-signed-manifest (github-manifest-url) public-key trusted-ca-file))])
+            (fetch-signed-manifest (manifest-url) public-key trusted-ca-file))))
     (define config
       (updater-config app-identifier
                       (current-app-version)
@@ -492,20 +540,26 @@
     (when (regexp-match? #rx"^waybill-download-" (path->string stale))
       (with-handlers ([exn:fail? (lambda (_) #f)])
         (delete-file (build-path (ensure-updates-dir!) stale)))))
-  (download-update config candidate destination
-                   #:progress
-                   (lambda (done)
-                     ;; Feed the watchdog's stall clock on every report.
-                     (set-box! last-progress-seconds (current-seconds))
-                     (define percent
-                       (if (> total 0) (min 100 (quotient (* done 100) total)) 0))
-                     (state-set! 'percent percent))
-                   ;; Match the former watchdog bounds exactly: no-byte stall
-                   ;; and total wall clock stay at 120s / 30min; the watchdog
-                   ;; remains as the second line (see start-download!).
-                   #:stall-timeout-seconds download-stall-limit-seconds
-                   #:total-timeout-seconds download-total-limit-seconds
-                   #:trusted-ca-file trusted-ca-file)
+  (define (transfer chosen)
+    (download-update config chosen destination
+                     #:progress
+                     (lambda (done)
+                       ;; Feed the watchdog's stall clock on every report.
+                       (set-box! last-progress-seconds (current-seconds))
+                       (define percent
+                         (if (> total 0) (min 100 (quotient (* done 100) total)) 0))
+                       (state-set! 'percent percent))
+                     ;; Match the former watchdog bounds exactly: no-byte stall
+                     ;; and total wall clock stay at 120s / 30min; the watchdog
+                     ;; remains as the second line (see start-download!).
+                     #:stall-timeout-seconds download-stall-limit-seconds
+                     #:total-timeout-seconds download-total-limit-seconds
+                     #:trusted-ca-file trusted-ca-file))
+  ;; The edge first; GitHub when the edge cannot deliver. Waybill stages the
+  ;; transfer and places the file atomically, so a failed attempt leaves the
+  ;; destination untouched and the second attempt starts clean.
+  (with-handlers ([exn:fail? (lambda (_) (transfer candidate))])
+    (transfer (candidate-on-edge candidate)))
   destination)
 
 ;; Runs on a backend worker thread; the frontend follows progress via
