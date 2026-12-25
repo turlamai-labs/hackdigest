@@ -1241,6 +1241,7 @@ jobs:
           VERSION="$(printf '%s' "$GITHUB_REF_NAME" | cut -c2-)"
           mkdir -p public
           for suffix in \
+            macos-arm64.dmg macos-arm64.zip \
             windows-x64.msi windows-x64.zip \
             linux-arm64.tar.gz linux-arm64.zip linux-x64.tar.gz linux-x64.zip \
             linux-arm64.deb linux-x64.deb \
