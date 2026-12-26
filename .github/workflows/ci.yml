@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   frontend:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     steps:
       - uses: actions/checkout@v4
 
@@ -42,15 +42,10 @@ jobs:
         run: pnpm build
 
   backend:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     steps:
       - uses: actions/checkout@v4
 
-      - uses: Bogdanp/setup-racket@v1.11
-        with:
-          version: stable
-
-      # Verified Glaze merge SHA of the canonical update contract (#259).
       - name: Install glaze
         run: raco pkg install --auto --no-docs --skip-installed git+https://github.com/turlamai-labs/glaze.git#c6e189a4ac51e738c321a4f51ad60004a1e1fffe
 
@@ -71,7 +66,7 @@ jobs:
   packaged-native:
     # PR evidence, never a publishing workflow. The tagged release still
     # owns installer creation and the official release artifacts.
-    name: Packaged native GLZ1 (${{ matrix.os }} / ${{ matrix.racket-arch }})
+    name: Packaged native GLZ1 (${{ runner.os }} / ${{ matrix.racket-arch }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
@@ -84,13 +79,13 @@ jobs:
       # arm64 flavor had no per-commit packaged gate at all (issue #26).
       matrix:
         include:
-          - os: ubuntu-24.04
+          - os: [self-hosted, linux, x64]
             racket-arch: x64
           - os: [self-hosted, macos-vmpal]
             racket-arch: arm64
           - os: [self-hosted, macos-vmpal]
             racket-arch: x64
-          - os: windows-latest
+          - os: [self-hosted, windows, x64]
             racket-arch: x64
     env:
       HACKDIGEST_SELFTEST: '1'
@@ -105,17 +100,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - uses: Bogdanp/setup-racket@v1.15
-        if: runner.os != 'macOS'
-        with:
-          version: stable
-          distribution: full
-          architecture: ${{ matrix.racket-arch }}
-      - name: Use Racket on the shared macOS runner
-        if: runner.os == 'macOS'
+      - name: Use the Racket preinstalled on the shared runner
         shell: bash
         run: |
-          # Racket is preinstalled in the VMPal macOS virtual machine.
+          # Racket is preinstalled on every shared self-hosted runner.
           version="stable"
           case "$version" in stable|current) version=9.3 ;; esac
           echo "$HOME/tools/racket-$version/bin" >> "$GITHUB_PATH"
@@ -155,7 +143,6 @@ jobs:
           if (-not (Test-Path 'dist/HackDigest.exe')) { throw 'packaged exe missing' }
           if (-not (Test-Path 'dist/WebView2Loader.dll')) { throw 'WebView2 loader missing' }
       - name: macOS packaged GLZ1 selftest
-        if: runner.os == 'macOS'
         shell: bash
         run: |
           set -euo pipefail
@@ -235,6 +222,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-smoke-${{ matrix.os }}-${{ github.sha }}
+          name: native-smoke-${{ runner.os }}-${{ github.sha }}
           path: ${{ runner.temp }}/native-smoke*.log
           if-no-files-found: warn
