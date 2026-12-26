@@ -63,7 +63,7 @@ touching `site/` is a site deploy. Keep `site/` self-contained — site-kit
 assets live in `site/fonts/` and `site/assets/`, versions pinned in
 `site-kit.version` — and never edit the generated `family.css` /
 `family.js` per-site; they come from
-[site-kit](https://github.com/turlamai/site-kit).
+[site-kit](https://github.com/turlamai-labs/site-kit).
 `CNAME` must not move, and links stay relative: the site runs at a
 subdomain root. User-facing Markdown documentation stays in `docs/`.
 

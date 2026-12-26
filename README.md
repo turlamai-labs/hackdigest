@@ -3,7 +3,7 @@
 Hacker News, in your language — a reader built for people who don't read
 English comfortably enough to enjoy HN raw.
 
-[![CI](https://github.com/turlamai/hackdigest/actions/workflows/ci.yml/badge.svg)](https://github.com/turlamai/hackdigest/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
+[![CI](https://github.com/turlamai-labs/hackdigest/actions/workflows/ci.yml/badge.svg)](https://github.com/turlamai-labs/hackdigest/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 
 **English** · [中文](README.zh-CN.md)
 
@@ -21,7 +21,7 @@ All client features are free with your own model key; provider charges apply. Ho
 ## Download
 
 Grab the latest build from
-[GitHub Releases](https://github.com/turlamai/hackdigest/releases/latest) —
+[Product page](https://hackdigest.jrtx.site/) — installers are served through `dl.jrtx.site`, with [GitHub Releases](https://github.com/turlamai-labs/hackdigest/releases/latest) as the fallback and the source of release notes —
 every asset is built from source by GitHub CI and launch-smoke-tested on all
 three platforms:
 
@@ -33,9 +33,7 @@ three platforms:
 
 Every release includes one checked `SHA256SUMS` covering all versioned binaries and the Ed25519-signed `update-manifest.json`. Individual checksum sidecars remain CI artifacts; duplicate versionless installers are not published.
 
-> macOS builds are ad-hoc signed and not notarized: on first launch,
-> right-click → Open. The Windows MSI is unsigned, so SmartScreen may show
-> a warning on first install — choose More info → Run anyway.
+> The current release workflow requires Developer ID signing and notarization for tagged macOS releases. Older artifacts may be ad-hoc signed; consult the release's verification status. Windows MSI remains unsigned and may trigger SmartScreen. Verify the official download and checksum before running it; do not disable system-wide protections.
 
 Translation and digests need an LLM API key — set one in Settings (GLM,
 DeepSeek, Qwen, Kimi, OpenAI, or a local Ollama; all OpenAI-compatible).
@@ -66,6 +64,25 @@ HN veterans get their muscle memory back: **j/k** move the selection,
 3. **Daily digest** — this morning's front page as a two-minute read in your
    language, before you decide what's worth opening.
 
+## Command line
+
+`racket cli/main.rkt` is a small one-shot companion to the app for scripts
+and agents. Every command prints one JSON object and exits 0 on success,
+1 on failure, 2 on a usage error.
+
+```sh
+racket cli/main.rkt fetch --feed top --limit 30 --output stories.json
+racket cli/main.rkt digest stories.json --lang en --top 10
+racket cli/main.rkt operations
+```
+
+`fetch` reads a Hacker News feed (top / new / best / ask / show / job) and
+writes the story list; `digest` turns such a file into a deterministic,
+offline front-page summary (totals, top stories, most linked domains) in
+English or Chinese. The model-written story, thread and daily digests need
+an API key and stay in the app. The full table is in
+[docs/AGENT-OPERATIONS.md](docs/AGENT-OPERATIONS.md).
+
 ## Current development scope
 
 All client features use your own model provider key. Provider usage charges and rate limits apply. The product is focused on reliable native transport, private key storage, caching and recovery; no commercial hosted subscription, trial or desktop activation is in development. Legacy hosted settings can map to a custom endpoint without enabling paid access.
@@ -73,7 +90,7 @@ All client features use your own model provider key. Provider usage charges and 
 ## Tech stack
 
 **Glaze + React + TypeScript** — a Racket host (via
-[Glaze](https://github.com/turlamai/glaze)) serves the React frontend
+[Glaze](https://github.com/turlamai-labs/glaze)) serves the React frontend
 in the platform webview. One repo: `backend/` + `apps/desktop/` +
 `packages/core`. HackDigest is a content app — story pages, rich comment
 trees, typeset text — and for content, the web rendering engine is the best
@@ -112,6 +129,7 @@ hackdigest/
 ├── backend/          Racket host on Glaze: storage, LLM proxy, app shell
 ├── apps/desktop/     React frontend (built to dist/, served by the host)
 ├── packages/core/    shared TypeScript core: HN API, storage, BYOK presets
+├── cli/             one-shot command line entry (see docs/AGENT-OPERATIONS.md)
 ├── design/           DESIGN.md visual contract + HTML prototypes (design gate)
 ├── assets/           app icon source (assets/icon-1024.png)
 ├── site/             product site (hackdigest.jrtx.site)

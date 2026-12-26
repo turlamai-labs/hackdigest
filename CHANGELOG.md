@@ -9,6 +9,12 @@ releases and tags were withdrawn.
 
 ### Added
 
+- One-shot command line (`racket cli/main.rkt`): `fetch` writes a Hacker
+  News feed to JSON, `digest` builds a deterministic offline front-page
+  summary from it in English or Chinese, `operations` prints the operation
+  table. Each command prints one JSON object; exit codes 0/1/2. The table
+  lives in `backend/operations.rkt`, `docs/AGENT-OPERATIONS.md` is rendered
+  from it and CI rejects drift (#78).
 - Flatpak bundles (`hackdigest-<version>-linux-<arch>.flatpak`, x64 and
   arm64) join the Linux release set — the last format of the Linux
   distribution contract (deb+rpm+AppImage+Flatpak+tar.gz). The bundle
@@ -21,6 +27,16 @@ releases and tags were withdrawn.
 
 ### Changed
 
+- The updater's manifest fetch and artifact download now delegate to
+  glaze's `fetch-update-manifest` / `download-update` (Waybill transport):
+  HTTPS-only redirects without userinfo, bounded bodies, per-hop
+  connect/stall/total deadlines, staged publication after signed
+  size/digest verification, and cancellation — replacing the hand-rolled
+  `get-pure-port` reader and copy loop. The watchdog bounds (120s stall /
+  30min total), integer-percent progress, and destination contract are
+  unchanged; a live loopback-TLS regression covers the delegated check,
+  download, digest-tamper rejection, destination preservation, and
+  plaintext-HTTP refusal.
 - The release workflow's tag validation now calls
   `scripts/check-release-version.sh` (the same offline gate CI runs on
   every push) instead of an inline copy of the same checks.

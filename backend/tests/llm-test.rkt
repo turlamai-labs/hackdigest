@@ -50,14 +50,13 @@
 
 ;; ---- loopback mock server ---------------------------------------------------
 
-;; racket/tcp gives no accessor for an ephemeral listener's port, so pick a
-;; random high port and retry on bind failure.
+;; Let the OS allocate the loopback port; keep the listener open so no
+;; bind race exists between allocation and use.
 (define (listen-free-port!)
-  (let loop ([attempt 0])
-    (define port (+ 20000 (random 30000)))
-    (with-handlers ([exn:fail:network? (lambda (_) (when (> attempt 20) (raise (exn:fail "no free port")) (loop (add1 attempt))))])
-      (define listener (tcp-listen port 8 #t "127.0.0.1"))
-      (values listener port))))
+  (define listener (tcp-listen 0 8 #t "127.0.0.1"))
+  (define-values (_host port _remote-host _remote-port)
+    (tcp-addresses listener #t))
+  (values listener port))
 
 ;; Serve `count` sequential HTTP responses on an ephemeral port. Each spec
 ;; is (list status-bytes body-bytes). Requests are drained so closing the

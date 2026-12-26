@@ -2,7 +2,7 @@
 
 把 Hacker News 读成中文 —— 为「看得懂英文、但读不痛快」的开发者做的 HN 阅读器。
 
-[![CI](https://github.com/turlamai/hackdigest/actions/workflows/ci.yml/badge.svg)](https://github.com/turlamai/hackdigest/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
+[![CI](https://github.com/turlamai-labs/hackdigest/actions/workflows/ci.yml/badge.svg)](https://github.com/turlamai-labs/hackdigest/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 
 [English](README.md) · **中文**
 
@@ -16,7 +16,7 @@ Hacker News 大概是互联网上最好的技术首页 —— 但对数以百万
 
 ## 下载
 
-到 [GitHub Releases](https://github.com/turlamai/hackdigest/releases/latest) 取最新版本 —— 所有产物由 GitHub CI 从源码构建，并在三平台上通过打包原生自检（生产 transport）与 HTTP 适配器冒烟验证：
+到[产品页](https://hackdigest.jrtx.site/)取最新版本——安装包经 `dl.jrtx.site` 中转，无法访问时回退到 [GitHub Releases](https://github.com/turlamai-labs/hackdigest/releases/latest)，发布说明也在那里—— 所有产物由 GitHub CI 从源码构建，并在三平台上通过打包原生自检（生产 transport）与 HTTP 适配器冒烟验证：
 
 | 平台 | 产物 |
 |---|---|
@@ -26,7 +26,7 @@ Hacker News 大概是互联网上最好的技术首页 —— 但对数以百万
 
 每个二进制产物都附带同名的 `.sha256` 校验文件，并汇总为 `SHA256SUMS`。
 
-> macOS 构建为 ad-hoc 签名、未公证：首次启动请右键 → 打开。Windows MSI 未签名，首次安装时 SmartScreen 可能告警 —— 选择「仍要运行」。
+> 当前正式 macOS 发布流程强制要求 Developer ID 签名及公证。旧版本可能仍为临时签名，请以对应发布说明中的验证状态为准。Windows MSI 仍未签名，可能触发 SmartScreen 告警。运行前请核实官方来源与校验和，不要关闭系统级安全保护。
 
 翻译与 Digest 需要一个大模型 API Key —— 在设置里填一个（GLM、DeepSeek、通义、Kimi、OpenAI，或本地 Ollama，均为 OpenAI 兼容接口）。
 
@@ -42,13 +42,25 @@ HN 老用户的肌肉记忆全部保留：**j/k** 上下移动选中，**Enter/o
 2. **评论区 Digest** —— HN 的精华在评论区。八百条回复提炼成「正反双方的核心论点、谁说了什么、社区的最终倾向」。
 3. **每日 Digest** —— 今早的首页变成两分钟中文晨读，再决定哪条值得点开。
 
+## 命令行
+
+`racket cli/main.rkt` 是应用旁边的一个一次性小工具，给脚本和 agent 用。每条命令只输出一个 JSON 对象，退出码 0 成功、1 失败、2 用法错误。
+
+```sh
+racket cli/main.rkt fetch --feed top --limit 30 --output stories.json
+racket cli/main.rkt digest stories.json --lang zh --top 10
+racket cli/main.rkt operations
+```
+
+`fetch` 把 Hacker News 某个榜单（top / new / best / ask / show / job）拉成一份故事列表；`digest` 把这份列表变成离线、结果确定的首页摘要（总数、得分最高的新闻、出现最多的域名），可选中英文标签。由模型撰写的文章、评论区和每日 Digest 需要模型密钥，仍只在应用里提供。完整命令表见 [docs/AGENT-OPERATIONS.md](docs/AGENT-OPERATIONS.md)。
+
 ## 免费与托管计划
 
 客户端使用自己的模型密钥，模型服务商费用与限额由服务商决定。当前重点是原生通信、密钥保护、缓存和恢复，不开发收费托管订阅、试用或桌面激活。应用内的托管配置面（设备试用、桌面激活）已在托管未开售期间移除，旧托管设置会自动映射为可用的自定义端点；BYOK 密钥现默认存入系统钥匙串（可显式退出）；手机不是前置门禁。
 
 ## 技术栈
 
-**Glaze（Racket 后端）+ React + TypeScript**，单仓库，`backend/` + `apps/desktop/` + `packages/core`（HackDigest 是内容型应用：文章页、富文本评论树、排版，而内容渲染，web 引擎就是最好的文本引擎；应用壳、存储、LLM 代理与更新检查住在 [Glaze](https://github.com/turlamai/glaze) 驱动的 Racket 后端里）。
+**Glaze（Racket 后端）+ React + TypeScript**，单仓库，`backend/` + `apps/desktop/` + `packages/core`（HackDigest 是内容型应用：文章页、富文本评论树、排版，而内容渲染，web 引擎就是最好的文本引擎；应用壳、存储、LLM 代理与更新检查住在 [Glaze](https://github.com/turlamai-labs/glaze) 驱动的 Racket 后端里）。
 
 - `packages/core` —— 纯 TypeScript，全端复用：HN API 客户端（官方 Firebase API + Algolia 搜索）、任意 OpenAI 兼容端点的 BYOK 预置（GLM、DeepSeek、通义、Kimi、OpenAI、Claude……，国内用户可直连国产 API），以及组件依赖的存储/设置层。
 - 前端 —— React + Vite + zustand + Tailwind 4，渐进加载的评论树与信息流，深浅色；应用内经原生 GLZ1 消息通道与后端通信（不走 TCP 端口），`HACKDIGEST_TRANSPORT=http` 保留为显式开发适配器，纯浏览器 dev 保留 IndexedDB 兜底。
@@ -64,6 +76,7 @@ hackdigest/
 ├── apps/desktop/     React 前端（构建到 dist/，由后端托管）
 ├── apps/mobile/      Phase 3
 ├── packages/core/    共享 TypeScript 核心：HN API、存储、BYOK 预置
+├── cli/             一次性命令行入口（见 docs/AGENT-OPERATIONS.md）
 ├── site/             产品官网（hackdigest.jrtx.site）
 └── docs/             用户手册与贡献者文档
 ```

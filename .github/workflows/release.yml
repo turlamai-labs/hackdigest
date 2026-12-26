@@ -19,12 +19,12 @@ permissions:
 jobs:
   validate:
     name: Validate release tag
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     steps:
       - uses: actions/checkout@v4
       - name: Check tag matches package.json, backend app-version, and CHANGELOG
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+          if [[ "$GITHUB_REF" != refs/tags/v* ]]; then
             echo "manual dispatch: skipping tag validation, building from package.json version"
             exit 0
           fi
@@ -32,7 +32,7 @@ jobs:
           # the extra input (mirrors scripts/check-release-version.sh).
           bash scripts/check-release-version.sh "$GITHUB_REF_NAME"
       - name: Require Ed25519 update signing secret before packaging
-        if: github.event_name == 'push'
+        if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
         env:
           UPDATE_ED25519_PRIVATE_KEY: ${{ secrets.UPDATE_ED25519_PRIVATE_KEY }}
@@ -41,6 +41,20 @@ jobs:
             echo "::error::UPDATE_ED25519_PRIVATE_KEY missing; refusing unsigned release before expensive builds"
             exit 1
           fi
+
+      - name: Require Apple credentials for tagged releases
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          DEVELOPER_ID_P12_B64: ${{ secrets.DEVELOPER_ID_P12_B64 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_B64: ${{ secrets.ASC_KEY_P8_B64 }}
+        run: |
+          set -euo pipefail
+          for name in DEVELOPER_ID_P12_B64 DEVELOPER_ID_P12_PASSWORD ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_B64; do
+            [[ -n "${!name:-}" ]] || { echo "::error::$name is missing"; exit 1; }
+          done
 
   macos:
     name: macOS package (${{ matrix.arch }})
@@ -51,10 +65,10 @@ jobs:
       matrix:
         include:
           - arch: arm64
-            runner: macos-latest
+            runner: [self-hosted, macos-vmpal]
             racket-arch: arm64
           - arch: x64
-            runner: macos-15-intel
+            runner: [self-hosted, macos-vmpal]
             racket-arch: x64
     env:
       # Production signing lights up as soon as the account-level secrets
@@ -74,7 +88,7 @@ jobs:
 
       - name: Resolve version
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+          if [[ "$GITHUB_REF" != refs/tags/v* ]]; then
             VERSION="$(node -p "require('./package.json').version")"
           else
             VERSION="${GITHUB_REF_NAME#v}"
@@ -93,19 +107,30 @@ jobs:
       - name: Build frontend
         run: pnpm build
 
-      - uses: Bogdanp/setup-racket@v1.15
-        with:
-          architecture: ${{ matrix.racket-arch }}
-          version: stable
-          distribution: full
+      - name: Use the Racket preinstalled on the shared runner
+        shell: bash
+        run: |
+          # Racket is preinstalled on every shared self-hosted runner.
+          version="stable"
+          case "$version" in stable|current) version=9.3 ;; esac
+          echo "$HOME/tools/racket-$version/bin" >> "$GITHUB_PATH"
+          if [ -d "$HOME/tools/cmake/CMake.app/Contents/bin" ]; then
+            echo "$HOME/tools/cmake/CMake.app/Contents/bin" >> "$GITHUB_PATH"
+          fi
+          # The system openssl is LibreSSL without Ed25519.
+          if [ -d "$HOME/tools/openssl/bin" ]; then
+            echo "$HOME/tools/openssl/bin" >> "$GITHUB_PATH"
+          fi
 
       - name: Install glaze
-        run: raco pkg install --auto --no-docs --skip-installed git+https://github.com/turlamai/glaze.git#e2731a3a1440c9cf705f2c0e77b945a3dec05e79
+        shell: bash
+        run: bash scripts/raco-pkg.sh install --auto --no-docs --skip-installed git+https://github.com/turlamai-labs/glaze.git#c6e189a4ac51e738c321a4f51ad60004a1e1fffe
 
       # the updater verifies manifests through the crypto package (libcrypto
       # FFI bundled with the Racket distribution)
       - name: Install crypto
-        run: raco pkg install --auto --no-docs --skip-installed crypto
+        shell: bash
+        run: bash scripts/raco-pkg.sh install --auto --no-docs --skip-installed crypto
 
       - name: App icon (icns from assets/icon-1024.png)
         run: |
@@ -343,7 +368,7 @@ jobs:
       matrix:
         include:
           - arch: x64
-            runner: ubuntu-latest
+            runner: [self-hosted, linux, x64]
             racket-arch: x64
           - arch: arm64
             runner: ubuntu-24.04-arm
@@ -353,7 +378,7 @@ jobs:
 
       - name: Resolve version
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+          if [[ "$GITHUB_REF" != refs/tags/v* ]]; then
             VERSION="$(node -p "require('./package.json').version")"
           else
             VERSION="${GITHUB_REF_NAME#v}"
@@ -377,19 +402,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev xvfb imagemagick rpm
 
-      - uses: Bogdanp/setup-racket@v1.15
-        with:
-          architecture: ${{ matrix.racket-arch }}
-          version: stable
-          distribution: full
-
       - name: Install glaze
-        run: raco pkg install --auto --no-docs --skip-installed git+https://github.com/turlamai/glaze.git#e2731a3a1440c9cf705f2c0e77b945a3dec05e79
+        shell: bash
+        run: bash scripts/raco-pkg.sh install --auto --no-docs --skip-installed git+https://github.com/turlamai-labs/glaze.git#c6e189a4ac51e738c321a4f51ad60004a1e1fffe
 
       # the updater verifies manifests through the crypto package (libcrypto
       # FFI bundled with the Racket distribution)
       - name: Install crypto
-        run: raco pkg install --auto --no-docs --skip-installed crypto
+        shell: bash
+        run: bash scripts/raco-pkg.sh install --auto --no-docs --skip-installed crypto
 
       - name: Package distribution directory
         run: |
@@ -522,7 +543,7 @@ jobs:
           Priority: optional
           Installed-Size: $installed_size
           Depends: libwebkit2gtk-4.1-0 | libwebkit2gtk-4.0-37, libgtk-3-0, libssl3, xdg-utils
-          Homepage: https://github.com/turlamai/hackdigest
+          Homepage: https://github.com/turlamai-labs/hackdigest
           Description: Hacker News reader with built-in translation and AI digests
            HackDigest turns Hacker News into your language: on-demand translation
            of stories and comment threads, three-layer AI digests (article TL;DR,
@@ -631,7 +652,7 @@ jobs:
           Release:        1
           Summary:        Hacker News reader with built-in translation and AI digests
           License:        AGPL-3.0
-          URL:            https://github.com/turlamai/hackdigest
+          URL:            https://github.com/turlamai-labs/hackdigest
           BuildArch:      __HD_ARCH__
           Requires:       gtk3
           Requires:       webkit2gtk4.1
@@ -843,14 +864,14 @@ jobs:
   windows:
     name: Windows x64 MSI
     needs: validate
-    runs-on: windows-latest
+    runs-on: [self-hosted, windows, x64]
     steps:
       - uses: actions/checkout@v4
 
       - name: Resolve version
         shell: bash
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+          if [[ "$GITHUB_REF" != refs/tags/v* ]]; then
             VERSION="$(node -p "require('./package.json').version")"
           else
             VERSION="${GITHUB_REF_NAME#v}"
@@ -869,18 +890,15 @@ jobs:
       - name: Build frontend
         run: pnpm build
 
-      - uses: Bogdanp/setup-racket@v1.15
-        with:
-          version: stable
-          distribution: full
-
       - name: Install glaze
-        run: raco pkg install --auto --no-docs --skip-installed git+https://github.com/turlamai/glaze.git#e2731a3a1440c9cf705f2c0e77b945a3dec05e79
+        shell: bash
+        run: bash scripts/raco-pkg.sh install --auto --no-docs --skip-installed git+https://github.com/turlamai-labs/glaze.git#c6e189a4ac51e738c321a4f51ad60004a1e1fffe
 
       # the updater verifies manifests through the crypto package (libcrypto
       # FFI bundled with the Racket distribution)
       - name: Install crypto
-        run: raco pkg install --auto --no-docs --skip-installed crypto
+        shell: bash
+        run: bash scripts/raco-pkg.sh install --auto --no-docs --skip-installed crypto
 
       - name: Install WiX 5.0.2
         shell: pwsh
@@ -1047,7 +1065,7 @@ jobs:
   windows-http-smoke:
     name: Windows x64 HTTP smoke (fresh runner)
     needs: [validate, windows]
-    runs-on: windows-latest
+    runs-on: [self-hosted, windows, x64]
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -1151,22 +1169,16 @@ jobs:
   release:
     name: Publish
     needs: [macos, linux, windows, windows-http-smoke]
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: [self-hosted, linux, x64]
     steps:
       - uses: actions/checkout@v4
 
       # Signing the update feed needs the same racket the app ships with
       # (glaze/update schema structs + the crypto package's libcrypto FFI).
-      - uses: Bogdanp/setup-racket@v1.15
-        with:
-          architecture: x64
-          version: stable
-          distribution: full
-
       - name: Install glaze and crypto
         run: |
-          raco pkg install --auto --no-docs --skip-installed git+https://github.com/turlamai/glaze.git#e2731a3a1440c9cf705f2c0e77b945a3dec05e79 crypto
+          raco pkg install --auto --no-docs --skip-installed git+https://github.com/turlamai-labs/glaze.git#c6e189a4ac51e738c321a4f51ad60004a1e1fffe crypto
 
       - uses: actions/download-artifact@v4
         with:
@@ -1236,19 +1248,19 @@ jobs:
             on {print}
           ' CHANGELOG.md > /tmp/notes.md
           test -s /tmp/notes.md || { echo "::error::Missing CHANGELOG section $VERSION"; exit 1; }
-          if gh release view "$GITHUB_REF_NAME" -R turlamai/hackdigest >/dev/null 2>&1; then
-            gh release edit "$GITHUB_REF_NAME" -R turlamai/hackdigest --notes-file /tmp/notes.md
-            gh release upload "$GITHUB_REF_NAME" public/* --clobber -R turlamai/hackdigest
+          if gh release view "$GITHUB_REF_NAME" -R turlamai-labs/hackdigest >/dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" -R turlamai-labs/hackdigest --notes-file /tmp/notes.md
+            gh release upload "$GITHUB_REF_NAME" public/* --clobber -R turlamai-labs/hackdigest
           else
             gh release create "$GITHUB_REF_NAME" public/* \
-              -R turlamai/hackdigest \
+              -R turlamai-labs/hackdigest \
               --title "HackDigest $VERSION" \
               --notes-file /tmp/notes.md
           fi
-          gh release view "$GITHUB_REF_NAME" -R turlamai/hackdigest --json assets --jq '.assets[].name' |
+          gh release view "$GITHUB_REF_NAME" -R turlamai-labs/hackdigest --json assets --jq '.assets[].name' |
             while IFS= read -r name; do
               if [ ! -f "public/$name" ]; then
-                gh release delete-asset "$GITHUB_REF_NAME" "$name" --yes -R turlamai/hackdigest
+                gh release delete-asset "$GITHUB_REF_NAME" "$name" --yes -R turlamai-labs/hackdigest
               fi
             done
       - name: Attest public build provenance

@@ -15,7 +15,7 @@
 
 ## Current owner decision — 2026-11-18 quality-first
 
-This is a **non-commercial development product**. The previous 2026-10 authorization, pricing, trial, Pro and Permit/Commerce rollout decisions are canceled. Do not implement or restore checkout, activation, subscription, paid feature gates, trial expiry or update-entitlement windows. Keep source licenses, release-signature verification, privacy protections and tested data migration intact. Focus only on real product functionality, native platform parity, recovery, clear bilingual READMEs and honest website status. Read the [current family policy](https://github.com/turlamai/turlamai.github.io/blob/master/PORTFOLIO.md) before every development slice.
+This is a **non-commercial development product**. The previous 2026-10 authorization, pricing, trial, Pro and Permit/Commerce rollout decisions are canceled. Do not implement or restore checkout, activation, subscription, paid feature gates, trial expiry or update-entitlement windows. Keep source licenses, release-signature verification, privacy protections and tested data migration intact. Focus only on real product functionality, native platform parity, recovery, clear bilingual READMEs and honest website status. Read the [current family policy](https://github.com/turlamai-labs/turlamai.github.io/blob/master/PORTFOLIO.md) before every development slice.
 
 HackDigest uses one Racket/Glaze backend in `backend/` and a React/Vite frontend in `apps/desktop/`.
 `backend/main.rkt` exports `api` and starts the application only in `module+ main`.
@@ -25,10 +25,16 @@ Before changing routes run `raco glaze schema check --json`; update the baseline
 Validate with `raco test backend/tests/`, `pnpm test`, `pnpm check`, and `pnpm build`.
 Do not replace a failed native WebView with an external browser. All three platforms default to the native transport; `HACKDIGEST_TRANSPORT=http` is the explicit dev adapter (`GLAZE_API_TOKEN` applies to that adapter only). The release pipeline runs a packaged native selftest (`HACKDIGEST_SELFTEST=1`) on every platform before publishing.
 
+## Agent 入口（一次性命令行）
+
+- 入口 `racket cli/main.rkt <command>`，只有三个命令：`fetch`（拉 Hacker News 某个榜单到 JSON，需联网）、`digest`（对现成的 stories.json 做离线、结果确定的首页摘要）、`operations`（打印操作表本身）。每条命令只输出一个 JSON 对象，先看 `ok`；退出码 0 成功、1 失败、2 用法错误。
+- 操作表真源是 `backend/operations.rkt`，`docs/AGENT-OPERATIONS.md` 由它渲染（`racket backend/operations.rkt`），CI 检查文档没漂移；改命令先改表。契约测试在 `backend/tests/cli-test.rkt`（含 golden 文件）。
+- 模型写的线程摘要 / TL;DR / 每日 digest 需要 API key，只在应用里做，不进 CLI。
+
 
 ## 组合定位（Portfolio placement）
 
-本产品目前是 **2026-11-18 质量与交付优先的非收费开发项目**。不重新引入旧版价格、购买、试用、Pro 或 Permit/Commerce 门禁；保持现行源码许可与更新签名安全。当前权威为 [产品组合策略](https://github.com/turlamai/turlamai.github.io/blob/master/PORTFOLIO.zh-CN.md)，不是已经删除的产品定价文件。
+本产品目前是 **2026-11-18 质量与交付优先的非收费开发项目**。不重新引入旧版价格、购买、试用、Pro 或 Permit/Commerce 门禁；保持现行源码许可与更新签名安全。当前权威为 [产品组合策略](https://github.com/turlamai-labs/turlamai.github.io/blob/master/PORTFOLIO.zh-CN.md)，不是已经删除的产品定价文件。
 
 ## 产品交付与下一步（2026-11-18）
 
@@ -36,7 +42,7 @@ Do not replace a failed native WebView with an external browser. All three platf
 
 ## Documentation languages
 
-Public default documentation is English; maintain complete Chinese user paths in `*.zh-CN.md`, with reciprocal links. Update both languages when prices, quotas, installation, recovery, privacy or supported platforms change. API/protocol identifiers and commands remain unchanged; do not maintain a second normative protocol or implementation. Follow the [family language policy](https://github.com/turlamai/turlamai.github.io/blob/master/docs/DOCUMENTATION-LANGUAGES.md). Existing internal notes are not a claim that every document is bilingual.
+Public default documentation is English; maintain complete Chinese user paths in `*.zh-CN.md`, with reciprocal links. Update both languages when prices, quotas, installation, recovery, privacy or supported platforms change. API/protocol identifiers and commands remain unchanged; do not maintain a second normative protocol or implementation. Follow the [family language policy](https://github.com/turlamai-labs/turlamai.github.io/blob/master/docs/DOCUMENTATION-LANGUAGES.md). Existing internal notes are not a claim that every document is bilingual.
 
 ## Public product documentation
 
