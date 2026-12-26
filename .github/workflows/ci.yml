@@ -88,6 +88,7 @@ jobs:
             racket-arch: x64
           - os: [self-hosted, macos-vmpal]
             racket-arch: arm64
+          - os: [self-hosted, macos-vmpal]
             racket-arch: x64
           - os: windows-latest
             racket-arch: x64
