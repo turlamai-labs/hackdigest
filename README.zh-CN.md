@@ -16,7 +16,7 @@ Hacker News 大概是互联网上最好的技术首页 —— 但对数以百万
 
 ## 下载
 
-到 [GitHub Releases](https://github.com/turlamai-labs/hackdigest/releases/latest) 取最新版本 —— 所有产物由 GitHub CI 从源码构建，并在三平台上通过打包原生自检（生产 transport）与 HTTP 适配器冒烟验证：
+到[产品页](https://hackdigest.jrtx.site/)取最新版本——安装包经 `dl.jrtx.site` 中转，无法访问时回退到 [GitHub Releases](https://github.com/turlamai-labs/hackdigest/releases/latest)，发布说明也在那里—— 所有产物由 GitHub CI 从源码构建，并在三平台上通过打包原生自检（生产 transport）与 HTTP 适配器冒烟验证：
 
 | 平台 | 产物 |
 |---|---|

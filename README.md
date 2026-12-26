@@ -21,7 +21,7 @@ All client features are free with your own model key; provider charges apply. Ho
 ## Download
 
 Grab the latest build from
-[GitHub Releases](https://github.com/turlamai-labs/hackdigest/releases/latest) —
+[Product page](https://hackdigest.jrtx.site/) — installers are served through `dl.jrtx.site`, with [GitHub Releases](https://github.com/turlamai-labs/hackdigest/releases/latest) as the fallback and the source of release notes —
 every asset is built from source by GitHub CI and launch-smoke-tested on all
 three platforms:
 

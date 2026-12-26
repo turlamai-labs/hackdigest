@@ -12,7 +12,7 @@ All client features are free with your own model key; provider charges apply. Ho
 
 Desktop previews for macOS, Windows and Linux on Glaze. All three platforms run the native transport by default — HTTP is the explicit dev adapter (`HACKDIGEST_TRANSPORT=http`) — and release CI packaged-native selftests every platform. Model API keys are stored in the system keyring by default (macOS Keychain, Windows Credential Manager, Linux Secret Service), with an explicit plaintext opt-out.
 
-Use [official Releases](https://github.com/turlamai-labs/hackdigest/releases), select an explicitly listed OS/architecture asset, read its release notes and check supplied checksums. An absent asset/platform is not a delivery promise. Preview builds may lack publisher signing or notarization; do not disable system-wide security protections to install them.
+Download from the [product page](https://hackdigest.jrtx.site/), which serves the files through `dl.jrtx.site`, or from [official Releases](https://github.com/turlamai-labs/hackdigest/releases) when that host is unreachable; select an explicitly listed OS/architecture asset, read its release notes and check supplied checksums. An absent asset/platform is not a delivery promise. Preview builds may lack publisher signing or notarization; do not disable system-wide security protections to install them.
 
 ## Your first successful session
 

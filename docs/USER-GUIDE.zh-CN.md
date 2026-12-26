@@ -12,7 +12,7 @@
 
 基于 Glaze 的 macOS、Windows、Linux 桌面预览。三平台默认原生 transport——HTTP 保留为显式开发适配器（`HACKDIGEST_TRANSPORT=http`）——发行 CI 对每个平台执行打包原生自检。模型 API key 默认存入系统钥匙串（macOS 钥匙串、Windows 凭据管理器、Linux Secret Service），可显式选择明文退出。
 
-从[官方 Releases](https://github.com/turlamai-labs/hackdigest/releases)选择明确标注系统和架构的附件，阅读该版本说明并核对附带校验文件。未列出的附件或平台不视为已交付。预览构建可能没有系统发行者签名或公证；不要为安装而关闭系统安全保护。
+从[产品页](https://hackdigest.jrtx.site/)下载（文件经 `dl.jrtx.site` 中转），无法访问时改用[官方 Releases](https://github.com/turlamai-labs/hackdigest/releases)；选择明确标注系统和架构的附件，阅读该版本说明并核对附带校验文件。未列出的附件或平台不视为已交付。预览构建可能没有系统发行者签名或公证；不要为安装而关闭系统安全保护。
 
 ## 第一次使用
 
