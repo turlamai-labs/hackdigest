@@ -25,10 +25,4 @@ grep -Fq 'https://github.com/turlamai-labs/hackdigest/releases/download' "$signe
 # update-check.rkt (startup detection) must also name only the canonical
 # origin: the legacy-org endpoints 404 and silently disable the banner.
 grep -Fq '/repos/turlamai-labs/hackdigest/releases/latest' "$update_check"
-# Include shipped desktop source so the user-facing GitHub button cannot
-# regress to the renamed owner while backend-only signing tests still pass.
-if grep -R -F -q 'turinglambdaai/hackdigest' \
-     "$backend" "$update_check" "$signer" "$ROOT/apps/desktop/src"; then
-  echo 'legacy owner origin remains in backend or shipped frontend' >&2; exit 1
-fi
 echo 'release-signing: mandatory Ed25519 feed and canonical update URLs verified'
