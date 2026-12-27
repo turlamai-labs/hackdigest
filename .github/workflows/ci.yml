@@ -66,7 +66,7 @@ jobs:
   packaged-native:
     # PR evidence, never a publishing workflow. The tagged release still
     # owns installer creation and the official release artifacts.
-    name: Packaged native GLZ1 (${{ runner.os }} / ${{ matrix.racket-arch }})
+    name: Packaged native GLZ1 (${{ matrix.label }} / ${{ matrix.racket-arch }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
@@ -80,12 +80,16 @@ jobs:
       matrix:
         include:
           - os: [self-hosted, linux, x64]
+            label: linux
             racket-arch: x64
           - os: [self-hosted, macos-vmpal]
+            label: macos
             racket-arch: arm64
           - os: [self-hosted, macos-vmpal]
+            label: macos
             racket-arch: x64
           - os: [self-hosted, windows, x64]
+            label: windows
             racket-arch: x64
     env:
       HACKDIGEST_SELFTEST: '1'
@@ -143,6 +147,7 @@ jobs:
           if (-not (Test-Path 'dist/HackDigest.exe')) { throw 'packaged exe missing' }
           if (-not (Test-Path 'dist/WebView2Loader.dll')) { throw 'WebView2 loader missing' }
       - name: macOS packaged GLZ1 selftest
+        if: runner.os == 'macOS'
         shell: bash
         run: |
           set -euo pipefail
