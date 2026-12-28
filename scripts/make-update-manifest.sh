@@ -9,7 +9,7 @@
 #
 #   <tag>       release tag, e.g. v1.1.0 (must match package.json)
 #   <dist-dir>  directory containing the release artifacts:
-#                 hackdigest-<ver>-macos-arm64.zip   hackdigest-<ver>-macos-x64.zip
+#                 hackdigest-<ver>-macos-arm64.zip
 #                 hackdigest-<ver>-windows-x64.zip   hackdigest-<ver>-linux-x64.tar.gz
 #                 hackdigest-<ver>-linux-arm64.tar.gz
 #   <key-path>  Ed25519 private key PEM or DER
@@ -33,7 +33,6 @@ PKG_VERSION="$(node -p "require('$ROOT/package.json').version")"
   echo "error: tag $TAG does not match package.json '$PKG_VERSION'" >&2; exit 1; }
 
 for artifact in "$DIST/hackdigest-$VERSION-macos-arm64.zip" \
-                "$DIST/hackdigest-$VERSION-macos-x64.zip" \
                 "$DIST/hackdigest-$VERSION-windows-x64.zip" \
                 "$DIST/hackdigest-$VERSION-linux-x64.tar.gz" \
                 "$DIST/hackdigest-$VERSION-linux-arm64.tar.gz"; do
@@ -139,8 +138,6 @@ cat > "$SCRIPT" <<'RKT'
                    100
                    (list (artifact 'macos 'arm64
                                    (format "hackdigest-~a-macos-arm64.zip" version) 'zip)
-                         (artifact 'macos 'x64
-                                   (format "hackdigest-~a-macos-x64.zip" version) 'zip)
                          (artifact 'windows 'x64
                                    (format "hackdigest-~a-windows-x64.zip" version) 'zip)
                          (artifact 'linux 'x64
@@ -175,7 +172,7 @@ cat > "$SCRIPT" <<'RKT'
   (lambda (out)
     (write-json wrapper out)
     (newline out)))
-(printf "manifest: ~a (5 artifacts, key-id ~a)\n" out-path key-id)
+(printf "manifest: ~a (4 artifacts, key-id ~a)\n" out-path key-id)
 RKT
 
 racket "$SCRIPT" "$VERSION" "$BASE_URL" "$DIST" "$ROOT" "$KEY" "$KEY_ID"
