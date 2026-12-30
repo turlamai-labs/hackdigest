@@ -18,7 +18,7 @@ All client features are free with your own model key; provider charges apply. Ho
 
 [Installation, first use, privacy, backup and recovery](docs/USER-GUIDE.md) · [简体中文](docs/USER-GUIDE.zh-CN.md)
 
-## Download
+## Install
 
 Grab the latest build from
 [Product page](https://hackdigest.jrtx.site/) — installers are served through `dl.jrtx.site`, with [GitHub Releases](https://github.com/turlamai-labs/hackdigest/releases/latest) as the fallback and the source of release notes —
