@@ -70,6 +70,10 @@ jobs:
       - name: Application schema compatibility
         run: raco glaze schema check --json
 
+      - name: Release version alignment
+        run: raco glaze check-release-version --carrier VERSION
+      - name: Updater trust-root test
+        run: raco test tests/update-test.rkt
   packaged-native:
     # PR evidence, never a publishing workflow. The tagged release still
     # owns installer creation and the official release artifacts.
