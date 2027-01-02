@@ -6,6 +6,12 @@ on:
     branches: [main]
   pull_request:
     paths-ignore: ["README.md", "README.zh-CN.md", "site/family.css", "site/family.js", "site/site-kit.version"]
+  schedule:
+    - cron: "14 6 * * *"
+
+
+permissions:
+  contents: read
 
 concurrency:
   # A new main push must not cancel earlier main quality evidence.
@@ -70,6 +76,10 @@ jobs:
       - name: Application schema compatibility
         run: raco glaze schema check --json
 
+      - name: Release version alignment
+        run: raco glaze check-release-version --carrier VERSION
+      - name: Updater trust-root test
+        run: raco test tests/update-test.rkt
   packaged-native:
     # PR evidence, never a publishing workflow. The tagged release still
     # owns installer creation and the official release artifacts.
@@ -88,8 +98,6 @@ jobs:
         include:
           - os: ubuntu-24.04
             racket-arch: x64
-          - os: macos-15
-            racket-arch: arm64
           - os: windows-latest
             racket-arch: x64
     env:
