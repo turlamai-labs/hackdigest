@@ -10,6 +10,9 @@ on:
     - cron: "14 6 * * *"
 
 
+permissions:
+  contents: read
+
 concurrency:
   # A new main push must not cancel earlier main quality evidence.
   # Cancel only superseded revisions of the same pull request.
